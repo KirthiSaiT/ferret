@@ -1,0 +1,67 @@
+{
+  "test_lines": 4223,
+  "test_true": 1860,
+  "rules_only": {
+    "tp": 584,
+    "fp": 344,
+    "tn": 2019,
+    "fn": 1276,
+    "precision": 0.6293,
+    "recall": 0.314,
+    "fpr": 0.1456,
+    "f1": 0.4189,
+    "mcc": 0.2019,
+    "recall_by_category": {
+      "UUID": "3/734",
+      "Token": "73/184",
+      "Password": "126/173",
+      "Bearer Authorization": "74/74",
+      "PASERK Keys": "0/66",
+      "PASETO Token:Token": "61/61",
+      "Nonce": "0/52",
+      "Auth": "9/46"
+    }
+  },
+  "heuristic": {
+    "tp": 443,
+    "fp": 114,
+    "tn": 2249,
+    "fn": 1417,
+    "precision": 0.7953,
+    "recall": 0.2382,
+    "fpr": 0.0482,
+    "f1": 0.3666,
+    "mcc": 0.2786,
+    "recall_by_category": {
+      "UUID": "3/734",
+      "Token": "46/184",
+      "Password": "66/173",
+      "Bearer Authorization": "74/74",
+      "PASERK Keys": "0/66",
+      "PASETO Token:Token": "61/61",
+      "Nonce": "0/52",
+      "Auth": "8/46"
+    }
+  },
+  "ml": {
+    "tp": 467,
+    "fp": 65,
+    "tn": 2298,
+    "fn": 1393,
+    "precision": 0.8778,
+    "recall": 0.2511,
+    "fpr": 0.0275,
+    "f1": 0.3905,
+    "mcc": 0.3345,
+    "recall_by_category": {
+      "UUID": "3/734",
+      "Token": "62/184",
+      "Password": "74/173",
+      "Bearer Authorization": "74/74",
+      "PASERK Keys": "0/66",
+      "PASETO Token:Token": "61/61",
+      "Nonce": "0/52",
+      "Auth": "7/46"
+    }
+  }
+}

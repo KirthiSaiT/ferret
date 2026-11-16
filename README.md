@@ -1,0 +1,99 @@
+# SecretSentry
+
+Detection and risk prioritization of leaked credentials in DevOps environments.
+
+```
+connectors -> stage-1 rules -> stage-2 classifier (ML) -> dedupe (SHA-256) -> read-only validation
+           -> Blast Radius score -> SQLite -> lifecycle events -> alerts -> dashboard / API / CLI
+```
+
+## Quick start
+```
+pip install -r requirements.txt
+python -m pytest                                     # 66 tests
+python -m secretsentry scan ./repo --kind devops     # CI/CD + IaC + k8s + Docker files
+python -m secretsentry scan ./myrepo --fail-on high  # CLI, exit 1 = CI gate
+python -m secretsentry serve                         # dashboard at http://127.0.0.1:8000
+```
+Docker: `docker build -t secretsentry .` (not tested on this machine; the image does not build the React dashboard, so it serves the simple fallback page).
+
+## Dashboard (React + shadcn/ui)
+The dashboard lives in `frontend/` (Vite, React, TypeScript, Tailwind, shadcn/ui). Build it once and `serve` shows it;
+without a build the server falls back to the single-file `secretsentry/dashboard.html`.
+```
+cd frontend
+npm install
+npm run build            # output in frontend/dist, served by `python -m secretsentry serve`
+npm run dev              # live reload; proxies API calls to http://127.0.0.1:8000
+```
+Optional Supabase copy of finished scans (masked values only): copy `frontend/.env.example` to `frontend/.env.local`
+and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Without it the dashboard works the same and
+simply does not save to Supabase.
+
+## Surfaces (`--kind`)
+| kind | input | notes |
+|---|---|---|
+| **devops** | repo / config directory | the main surface. Labels each file as `ci-cd` (GitHub Actions, GitLab CI, Jenkinsfile, Azure, CircleCI), `container-build` (Dockerfile, compose), `iac` (Terraform, tfstate, Helm, k8s, Ansible) or `devops-config` (.npmrc, .pypirc, .netrc, .env, .aws/credentials, kubeconfig). Decodes base64 Kubernetes Secret `data:` and Docker `config.json` registry auth. Knows DevOps formats: `docker login -p`, `curl -u`, `_authToken=`, credentialed git URLs. Ignores `${{ secrets.X }}`, `${VAR}` and `.env.example`. Also scans git history. |
+| docker | `docker save` tarball **or** image name | every layer scanned separately, so secrets deleted in later layers are found; image ENV and build history too. Image names go through the local Docker daemon (`docker save`); the API needs `SECRETSENTRY_ALLOW_DOCKER_DAEMON=1` |
+| registry | image reference (`nginx:1.27`, `ghcr.io/org/app:tag`, `host:5000/x:y`) | reads config + layers straight from a registry over the v2 HTTP API, **no Docker daemon needed**; picks `linux/amd64` (`SECRETSENTRY_REGISTRY_PLATFORM`), skips layers over `SECRETSENTRY_MAX_LAYER_MB` (default 200) and zstd layers; private registries via `SECRETSENTRY_REGISTRY_USER/PASSWORD`; registry credentials are never forwarded to blob CDN redirects. API needs `SECRETSENTRY_ALLOW_REGISTRY_PULL=1` |
+| slack-live | channel filter (`*` or `deploys,ops`) | reads channel history through the Slack API with `SECRETSENTRY_SLACK_TOKEN` (scopes `channels:read`, `channels:history`; add `groups:*` for private channels). Handles pagination and 429 rate limits |
+| slack | Slack export dir | offline alternative |
+| archive | .tgz / .whl / .zip / .jar | npm and PyPI artifacts |
+| jira | Jira JSON export | summary, description, comments |
+| ci-logs | directory of log files | |
+
+Verification status:
+- devops: run on real public repos (oracle/docker-images, lego, docker-py, falcon-plus) in addition to fixtures.
+- registry: tested against a local fake registry (token auth, multi-arch index, CDN redirect, deleted-in-later-layer
+  secret) and run against the real Docker Hub with `busybox:latest` (protocol works; no secrets in that image).
+- slack-live: tested only against a local fake Slack server, not the real Slack API.
+- docker with an image *name* (daemon): tested only with a stub `docker` program, not a real daemon.
+  Use `registry`, or a `docker save` tarball, which are verified.
+
+## Scanning any image
+`python -m secretsentry serve`, open the dashboard, type an image name (`nginx:1.27`, `ghcr.io/org/app:tag`, a
+digest) and press Scan. You get live progress and only that scan's results, ranked, with confidence, layer and
+path. When bound to localhost, registry pulls are enabled automatically; otherwise set `SECRETSENTRY_ALLOW_REGISTRY_PULL=1`.
+Private images: set `SECRETSENTRY_REGISTRY_USER` / `SECRETSENTRY_REGISTRY_PASSWORD` on the server.
+
+How "correct" it is: official images checked so far (alpine, busybox, nginx:alpine, redis:alpine, python:3-alpine,
+node:alpine) report no secrets. Inside installed packages and docs (`node_modules`, `site-packages`, `share/doc`)
+only provider-key formats (AWS, GitHub, Slack, Stripe, Google) are reported; keyword/generic matches there are
+counted as "third-party matches ignored" so you can see what was filtered. Everywhere else all rules apply.
+No scanner is exact: expect some false positives (check the confidence column) and misses (secrets in
+binaries, compressed or zstd layers, or formats without a rule). Layers over `SECRETSENTRY_MAX_LAYER_MB` (200) are skipped.
+
+## Safety
+Raw secrets are never stored (fingerprint + masked preview only, in alerts too). Validation is read-only and off
+by default. The API only scans under `SECRETSENTRY_SCAN_ROOTS`.
+
+## Config (env vars)
+`SECRETSENTRY_DB`, `SECRETSENTRY_SCAN_ROOTS`, `SECRETSENTRY_REGISTRY` (simulated credentials for controlled tests),
+`SECRETSENTRY_LIVE_VALIDATION=1` (live read-only GitHub check, authorised credentials only),
+`SECRETSENTRY_WEBHOOK_URL` (Slack-compatible alert webhook), `SECRETSENTRY_ALERT_MIN` (low|medium|high|critical, default high).
+Alerts fire for new findings and on severity escalation, not on every rescan.
+
+## Evaluation
+Synthetic (seeded, plus a held-out set of unseen shapes):
+`python -m secretsentry.evaluate --n 2000 --seed 1 --json eval_results.json`
+
+Real data (Samsung CredData, Apache-2.0; labels + public repos at pinned commits), split by repo:
+```
+python -m secretsentry.train     --meta <CredData/meta> --repos <checkouts>   # synthetic + real train repos
+python -m secretsentry.benchmark --meta <CredData/meta> --repos <checkouts> --json bench_real.json
+```
+Latest real-data result (12 held-out repos, 4,223 labelled lines, 1,860 true):
+
+| detector | precision | recall | FPR | F1 | MCC |
+|---|---|---|---|---|---|
+| rules only | 0.64 | 0.31 | 0.14 | 0.42 | 0.21 |
+| heuristic | 0.80 | 0.24 | 0.05 | 0.37 | 0.28 |
+| ML | 0.91 | 0.26 | 0.02 | 0.40 | 0.35 |
+
+Recall is low because CredData counts 734 of those 1,860 positives as UUIDs, plus nonces and PASERK keys, that
+the rules deliberately don't flag. Excluding UUIDs, ML recall is about 42%. Treat the synthetic numbers as a
+harness check, not as accuracy.
+
+## Not built
+Kafka streaming and PostgreSQL (SQLite and an in-process pipeline are used), live Jira/registry/CI-API connectors,
+an LLM/transformer detector, attack-graph-based blast radius.

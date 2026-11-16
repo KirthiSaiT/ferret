@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Local databases created by scans (hold scan results for this machine only)
+*.db
+*.db-journal
+*.sqlite3
+
+# Frontend: dependencies and build output (rebuild with `npm install && npm run build` in frontend/)
+node_modules
+frontend/dist/
+frontend/node_modules
+
+# Local settings and secrets. Only the .env.example template is committed.
+.env
+.env.*
+!.env.example
+*.local
+
+# Tooling folders created on this machine
+.hallmark/
+.claude/
+.DS_Store
+Thumbs.db

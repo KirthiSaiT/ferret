@@ -1,0 +1,139 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Wayfind (deal 2/3, seed dense-operations-console-security-1b2c·4cedc189·2026-11-15·r0) · redesign: full
+ * nav: a top bar of square joined cells, a command bar on the scan page, split panes with the detail beside the list · signature: the findings workspace, a ranked list with its selected finding open beside it · states: loading, empty, error, full · wayfind: platform
+ * axes: light/grotesk-sans/cool · posture: committed · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S3 R4 V4 · weakest: S, a bordered ops console can read as any scanner; opened the selected finding beside the list so the first screen is the work, and set the text in a plain system face at 16px and up */
+
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-heading: var(--font-display);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-code);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-sev-critical: var(--sev-critical);
+  --color-sev-critical-bg: var(--sev-critical-bg);
+  --color-sev-high: var(--sev-high);
+  --color-sev-high-bg: var(--sev-high-bg);
+  --color-sev-medium: var(--sev-medium);
+  --color-sev-medium-bg: var(--sev-medium-bg);
+  --color-sev-low: var(--sev-low);
+  --color-sev-low-bg: var(--sev-low-bg);
+  --color-ok: var(--ok);
+  --color-ok-bg: var(--ok-bg);
+  --color-amber: var(--amber);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: 999px;
+}
+
+:root {
+  color-scheme: light;
+  --font-display: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-code: ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  --background: oklch(0.955 0.006 250);
+  --foreground: oklch(0.16 0.014 262);
+  --card: oklch(0.995 0.005 250);
+  --card-foreground: oklch(0.16 0.014 262);
+  --popover: oklch(0.995 0.005 250);
+  --popover-foreground: oklch(0.16 0.014 262);
+  --primary: oklch(0.51 0.22 264);
+  --primary-foreground: oklch(0.995 0.003 250);
+  --secondary: oklch(0.91 0.009 250);
+  --secondary-foreground: oklch(0.16 0.014 262);
+  --muted: oklch(0.91 0.009 250);
+  --muted-foreground: oklch(0.36 0.016 260);
+  --accent: oklch(0.91 0.009 250);
+  --accent-foreground: oklch(0.16 0.014 262);
+  --destructive: oklch(0.48 0.19 27);
+  --border: oklch(0.8 0.011 250);
+  --input: oklch(0.16 0.014 262);
+  --ring: oklch(0.51 0.22 264);
+
+  --amber: oklch(0.81 0.16 82);
+  --sev-critical: oklch(0.4 0.18 25);   --sev-critical-bg: oklch(0.92 0.05 20);
+  --sev-high: oklch(0.4 0.13 50);       --sev-high-bg: oklch(0.93 0.06 60);
+  --sev-medium: oklch(0.38 0.09 85);    --sev-medium-bg: oklch(0.94 0.08 95);
+  --sev-low: oklch(0.38 0.1 250);       --sev-low-bg: oklch(0.92 0.04 245);
+  --ok: oklch(0.36 0.1 155);            --ok-bg: oklch(0.93 0.05 155);
+
+  --chart-1: oklch(0.52 0.2 25);
+  --chart-2: oklch(0.62 0.16 55);
+  --chart-3: oklch(0.78 0.15 90);
+  --chart-4: oklch(0.55 0.13 250);
+  --chart-5: oklch(0.51 0.22 264);
+
+  --radius: 0rem;
+
+  --sidebar: oklch(0.955 0.006 250);
+  --sidebar-foreground: oklch(0.16 0.014 262);
+  --sidebar-primary: oklch(0.51 0.22 264);
+  --sidebar-primary-foreground: oklch(0.995 0.003 250);
+  --sidebar-accent: oklch(0.91 0.009 250);
+  --sidebar-accent-foreground: oklch(0.16 0.014 262);
+  --sidebar-border: oklch(0.8 0.011 250);
+  --sidebar-ring: oklch(0.51 0.22 264);
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  html { @apply font-sans; font-size: 16px; overflow-x: clip; scrollbar-color: var(--foreground) var(--background); }
+  body { @apply bg-background text-foreground antialiased; overflow-x: clip; margin: 0; line-height: 1.5; font-variant-numeric: tabular-nums; }
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; text-wrap: balance; overflow-wrap: break-word; min-width: 0; }
+  ::selection { background: var(--amber); color: var(--foreground); }
+  code { font-family: var(--font-code); font-size: 0.9em; }
+  :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+  /* A grid with no explicit columns is one column that may shrink, so long paths wrap instead of widening the page. */
+  .grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* The signage look: square surfaces cut by 2px ink borders. */
+.box { background: var(--card); border: 2px solid var(--foreground); }
+.box-head { border-bottom: 2px solid var(--foreground); }
+.rise { animation: rise 180ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.meter-fill { transform-origin: left; animation: grow 300ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
