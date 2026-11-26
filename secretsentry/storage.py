@@ -1,5 +1,7 @@
 """SQLite storage (single-file, zero setup). Raw secrets are NEVER stored: only a
-SHA-256 fingerprint and a masked preview. Swap for PostgreSQL by reimplementing Store."""
+SHA-256 fingerprint and a masked preview. For a shared server, point
+SECRETSENTRY_DB at a postgresql:// URL and open_store() returns the Postgres
+backend (secretsentry/pgstore.py), which speaks the same Store API."""
 from __future__ import annotations
 
 import sqlite3
@@ -63,3 +65,16 @@ class Store:
         tot = self.rows("SELECT COUNT(*) n FROM findings")[0]["n"]
         active = self.rows("SELECT COUNT(*) n FROM findings WHERE status='active' AND state='open'")[0]["n"]
         return {"total": tot, "open_active": active, "open_by_severity": by_sev}
+
+
+def open_store(target: str = "secretsentry.db"):
+    """Pick the storage backend from the DB target.
+
+    A postgresql:// (or postgres://) URL selects the PostgreSQL backend; anything
+    else is treated as a SQLite file path. Both expose the same Store API, so the
+    pipeline and API are unchanged either way.
+    """
+    if target.startswith(("postgresql://", "postgres://")):
+        from .pgstore import PgStore
+        return PgStore(target)
+    return Store(target)

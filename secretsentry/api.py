@@ -12,10 +12,11 @@ from pydantic import BaseModel
 
 from . import connectors
 from .pipeline import run_scan
-from .storage import Store
+from .storage import open_store
 
 app = FastAPI(title="SecretSentry")
-store = Store(os.environ.get("SECRETSENTRY_DB", "secretsentry.db"))
+# SECRETSENTRY_DB is a SQLite path by default, or a postgresql:// URL for the Postgres backend.
+store = open_store(os.environ.get("SECRETSENTRY_DB", "secretsentry.db"))
 
 
 def allowed_roots() -> list[Path]:

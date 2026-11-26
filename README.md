@@ -67,9 +67,23 @@ binaries, compressed or zstd layers, or formats without a rule). Layers over `SE
 Raw secrets are never stored (fingerprint + masked preview only, in alerts too). Validation is read-only and off
 by default. The API only scans under `SECRETSENTRY_SCAN_ROOTS`.
 
+## Storage (SQLite or PostgreSQL)
+SQLite is the zero-setup default. For a shared server, point `SECRETSENTRY_DB` at a `postgresql://` URL and the
+Postgres backend (`secretsentry/pgstore.py`) is used instead, with no other change — it speaks the same Store API.
+It needs the driver: `pip install "psycopg[binary]"`. SQLite is the backend the test suite runs against; the
+Postgres round-trip test runs only when `SECRETSENTRY_TEST_PG` is set to a DSN.
+
+## Live validation (read-only)
+With `SECRETSENTRY_LIVE_VALIDATION=1`, confirmed credentials are probed with a single read-only call that only
+identifies the key and its reach: **GitHub** `GET /user` (scopes), **Stripe** `GET /v1/balance` (sk_live/rk_live;
+401 = rolled), **Slack** `POST /api/auth.test` (xox\* tokens). No call mutates the account, and only credentials
+you are authorised to test should be enabled. AWS `GetCallerIdentity` is not included: it needs the access-key
+*and* secret-key pair, which the one-secret-at-a-time validator cannot supply.
+
 ## Config (env vars)
-`SECRETSENTRY_DB`, `SECRETSENTRY_SCAN_ROOTS`, `SECRETSENTRY_REGISTRY` (simulated credentials for controlled tests),
-`SECRETSENTRY_LIVE_VALIDATION=1` (live read-only GitHub check, authorised credentials only),
+`SECRETSENTRY_DB` (SQLite path or `postgresql://` URL), `SECRETSENTRY_SCAN_ROOTS`,
+`SECRETSENTRY_REGISTRY` (simulated credentials for controlled tests),
+`SECRETSENTRY_LIVE_VALIDATION=1` (live read-only GitHub/Stripe/Slack checks, authorised credentials only),
 `SECRETSENTRY_WEBHOOK_URL` (Slack-compatible alert webhook), `SECRETSENTRY_ALERT_MIN` (low|medium|high|critical, default high).
 Alerts fire for new findings and on severity escalation, not on every rescan.
 
@@ -95,5 +109,6 @@ the rules deliberately don't flag. Excluding UUIDs, ML recall is about 42%. Trea
 harness check, not as accuracy.
 
 ## Not built
-Kafka streaming and PostgreSQL (SQLite and an in-process pipeline are used), live Jira/registry/CI-API connectors,
-an LLM/transformer detector, attack-graph-based blast radius.
+Kafka streaming (an in-process pipeline is used), live Jira/registry/CI-API connectors, an LLM/transformer
+detector, AWS/Stripe live validation beyond what is listed above (AWS needs a key pair; a BERT detector is
+planned), attack-graph-based blast radius.
