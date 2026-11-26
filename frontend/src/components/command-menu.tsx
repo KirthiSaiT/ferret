@@ -6,7 +6,7 @@ import { usePrefs, type Pin } from '@/lib/prefs'
 import { VIEWS, type View } from '@/lib/route'
 import { useAsync } from '@/lib/useAsync'
 
-const NAV: Record<View, { label: string; icon: typeof ClockIcon }> = {
+const NAV: Record<Exclude<View, 'home'>, { label: string; icon: typeof ClockIcon }> = {
   overview: { label: 'Overview', icon: LayoutDashboardIcon },
   scan: { label: 'New scan', icon: ScanSearchIcon },
   findings: { label: 'Findings', icon: KeyRoundIcon },

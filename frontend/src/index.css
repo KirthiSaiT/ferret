@@ -1,7 +1,7 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: Wayfind (deal 2/3, seed dense-operations-console-security-1b2c·4cedc189·2026-11-15·r0) · redesign: full
- * nav: a top bar of square joined cells, a command bar on the scan page, split panes with the detail beside the list · signature: the findings workspace, a ranked list with its selected finding open beside it · states: loading, empty, error, full · wayfind: platform
- * axes: light/grotesk-sans/cool · posture: committed · contrast: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E4 S3 R4 V4 · weakest: S, a bordered ops console can read as any scanner; opened the selected finding beside the list so the first screen is the work, and set the text in a plain system face at 16px and up */
+/* Hallmark · shape: Bento Grid · genre: modern-minimal · theme: Coral (deal 1/3, seed animated-picture-led-marketing-homepage-d910·9f3f7b6f·2026-11-26·r0) · job: try · draw: d731d4
+ * hero: Stage · nav: floating pill · footer: statement · imagery: the product built as stationery on a desk · signature: a leaked key caught in a config file, its blast-radius score pressed in coral · coral: warm paper, one coral settled state
+ * axes: light/grotesk-sans/warm · posture: restrained · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: S, a warm product page can read as any SaaS; made the signature the scan finding a live AWS key and pressing CRITICAL into the stock in coral, animated once */
 
 @import "tailwindcss";
 @import "tw-animate-css";
@@ -44,6 +44,8 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
+  --color-coral: var(--coral);
+  --color-coral-ink: var(--coral-ink);
   --color-sev-critical: var(--sev-critical);
   --color-sev-critical-bg: var(--sev-critical-bg);
   --color-sev-high: var(--sev-high);
@@ -54,7 +56,7 @@
   --color-sev-low-bg: var(--sev-low-bg);
   --color-ok: var(--ok);
   --color-ok-bg: var(--ok-bg);
-  --color-amber: var(--amber);
+  --color-amber: var(--coral);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -66,72 +68,126 @@
 
 :root {
   color-scheme: light;
-  --font-display: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  --font-body: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  --font-code: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --font-display: "General Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body: "General Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-code: "Geist Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
 
-  --background: oklch(0.955 0.006 250);
-  --foreground: oklch(0.16 0.014 262);
-  --card: oklch(0.995 0.005 250);
-  --card-foreground: oklch(0.16 0.014 262);
-  --popover: oklch(0.995 0.005 250);
-  --popover-foreground: oklch(0.16 0.014 262);
-  --primary: oklch(0.51 0.22 264);
-  --primary-foreground: oklch(0.995 0.003 250);
-  --secondary: oklch(0.91 0.009 250);
-  --secondary-foreground: oklch(0.16 0.014 262);
-  --muted: oklch(0.91 0.009 250);
-  --muted-foreground: oklch(0.36 0.016 260);
-  --accent: oklch(0.91 0.009 250);
-  --accent-foreground: oklch(0.16 0.014 262);
-  --destructive: oklch(0.48 0.19 27);
-  --border: oklch(0.8 0.011 250);
-  --input: oklch(0.16 0.014 262);
-  --ring: oklch(0.51 0.22 264);
+  /* Coral: warm paper, cotton stock, ink board, one coral settled state */
+  --background: oklch(0.97 0.006 55);
+  --foreground: oklch(0.21 0.012 38);
+  --card: oklch(0.988 0.0045 80);
+  --card-foreground: oklch(0.23 0.012 38);
+  --popover: oklch(0.988 0.0045 80);
+  --popover-foreground: oklch(0.21 0.012 38);
+  --primary: oklch(0.22 0.011 40);
+  --primary-foreground: oklch(0.965 0.006 70);
+  --secondary: oklch(0.945 0.007 55);
+  --secondary-foreground: oklch(0.21 0.012 38);
+  --muted: oklch(0.945 0.007 55);
+  --muted-foreground: oklch(0.47 0.013 45);
+  --accent: oklch(0.74 0.125 30);
+  --accent-foreground: oklch(0.21 0.012 38);
+  --destructive: oklch(0.54 0.165 29);
+  --border: oklch(0.87 0.009 55);
+  --input: oklch(0.81 0.011 55);
+  --ring: oklch(0.54 0.17 30);
 
-  --amber: oklch(0.81 0.16 82);
-  --sev-critical: oklch(0.4 0.18 25);   --sev-critical-bg: oklch(0.92 0.05 20);
-  --sev-high: oklch(0.4 0.13 50);       --sev-high-bg: oklch(0.93 0.06 60);
-  --sev-medium: oklch(0.38 0.09 85);    --sev-medium-bg: oklch(0.94 0.08 95);
-  --sev-low: oklch(0.38 0.1 250);       --sev-low-bg: oklch(0.92 0.04 245);
-  --ok: oklch(0.36 0.1 155);            --ok-bg: oklch(0.93 0.05 155);
+  --coral: oklch(0.555 0.15 33);            /* the pressed, settled-state ink */
+  --coral-ink: oklch(0.74 0.125 30);
+  --cotton: oklch(0.988 0.0045 80);
+  --desk: oklch(0.943 0.008 64);
+  --board: oklch(0.22 0.011 40);
+  --board-type: oklch(0.965 0.006 70);
 
-  --chart-1: oklch(0.52 0.2 25);
-  --chart-2: oklch(0.62 0.16 55);
-  --chart-3: oklch(0.78 0.15 90);
-  --chart-4: oklch(0.55 0.13 250);
-  --chart-5: oklch(0.51 0.22 264);
+  /* severity, warmed to the Coral family (critical deep coral -> low sage) */
+  --sev-critical: oklch(0.47 0.18 28);  --sev-critical-bg: oklch(0.93 0.055 28);
+  --sev-high: oklch(0.52 0.15 45);      --sev-high-bg: oklch(0.94 0.06 55);
+  --sev-medium: oklch(0.52 0.09 78);    --sev-medium-bg: oklch(0.95 0.06 85);
+  --sev-low: oklch(0.5 0.045 150);      --sev-low-bg: oklch(0.95 0.03 150);
+  --ok: oklch(0.5 0.1 150);             --ok-bg: oklch(0.95 0.04 150);
 
-  --radius: 0rem;
+  --chart-1: oklch(0.5 0.17 30);
+  --chart-2: oklch(0.56 0.14 50);
+  --chart-3: oklch(0.6 0.1 82);
+  --chart-4: oklch(0.55 0.06 150);
+  --chart-5: oklch(0.555 0.15 33);
 
-  --sidebar: oklch(0.955 0.006 250);
-  --sidebar-foreground: oklch(0.16 0.014 262);
-  --sidebar-primary: oklch(0.51 0.22 264);
-  --sidebar-primary-foreground: oklch(0.995 0.003 250);
-  --sidebar-accent: oklch(0.91 0.009 250);
-  --sidebar-accent-foreground: oklch(0.16 0.014 262);
-  --sidebar-border: oklch(0.8 0.011 250);
-  --sidebar-ring: oklch(0.51 0.22 264);
+  --radius: 0.5rem;
+
+  --sidebar: oklch(0.97 0.006 55);
+  --sidebar-foreground: oklch(0.21 0.012 38);
+  --sidebar-primary: oklch(0.22 0.011 40);
+  --sidebar-primary-foreground: oklch(0.965 0.006 70);
+  --sidebar-accent: oklch(0.945 0.007 55);
+  --sidebar-accent-foreground: oklch(0.21 0.012 38);
+  --sidebar-border: oklch(0.87 0.009 55);
+  --sidebar-ring: oklch(0.54 0.17 30);
+
+  /* letterpress / stationery shadow recipe (one light, from the left) */
+  --shade: 32% 0.03 50; --lit: 100% 0.005 80; --deep: 7% 0.01 40;
+  --edge-stock: inset 0 1px 0 oklch(var(--lit) / 0.9), inset 0 -1px 0 oklch(var(--shade) / 0.07), 0 0 0 0.5px oklch(var(--shade) / 0.22), 0 1px 0 oklch(var(--shade) / 0.12);
+  --cast-stock: 6px 5px 10px -6px oklch(var(--shade) / 0.3);
+  --cast-stock-lift: 14px 12px 22px -8px oklch(var(--shade) / 0.32);
+  --press-groove: inset 1px 1.5px 2px oklch(var(--shade) / 0.16), inset -1px -1px 0 oklch(var(--lit) / 0.9), 0 0 0 0.5px oklch(var(--shade) / 0.2);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* generated grain: faint desaturated noise, no external file */
+  --tex-cotton: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23c)' opacity='0.03'/%3E%3C/svg%3E");
+  --tex-desk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='d'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.5' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23d)' opacity='0.04'/%3E%3C/svg%3E");
 }
 
 @layer base {
   * { @apply border-border outline-ring/50; }
-  html { @apply font-sans; font-size: 16px; overflow-x: clip; scrollbar-color: var(--foreground) var(--background); }
-  body { @apply bg-background text-foreground antialiased; overflow-x: clip; margin: 0; line-height: 1.5; font-variant-numeric: tabular-nums; }
-  h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; text-wrap: balance; overflow-wrap: break-word; min-width: 0; }
-  ::selection { background: var(--amber); color: var(--foreground); }
-  code { font-family: var(--font-code); font-size: 0.9em; }
+  html { @apply font-sans; font-size: 16px; overflow-x: clip; scrollbar-color: var(--muted-foreground) var(--background); }
+  body { @apply bg-background text-foreground antialiased; overflow-x: clip; margin: 0; line-height: 1.5; }
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.03em; line-height: 1.06; text-wrap: balance; overflow-wrap: break-word; min-width: 0; }
+  ::selection { background: var(--coral-ink); color: var(--foreground); }
+  code, .fig { font-family: var(--font-code); font-variant-numeric: tabular-nums; }
   :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
-  /* A grid with no explicit columns is one column that may shrink, so long paths wrap instead of widening the page. */
   .grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* The signage look: square surfaces cut by 2px ink borders. */
-.box { background: var(--card); border: 2px solid var(--foreground); }
-.box-head { border-bottom: 2px solid var(--foreground); }
-.rise { animation: rise 180ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-.meter-fill { transform-origin: left; animation: grow 300ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+/* --- Coral surfaces (stationery on a felt desk, one light from the left) --- */
+.desk { background-color: var(--desk); background-image: radial-gradient(90% 120% at 0% 24%, var(--cotton), transparent 60%), var(--tex-desk); }
+.stock { background-color: var(--cotton); background-image: linear-gradient(100deg, var(--cotton), transparent 50%), var(--tex-cotton); color: var(--card-foreground); box-shadow: var(--edge-stock), var(--cast-stock); border-radius: 8px; }
+.stock-lift { box-shadow: var(--edge-stock), var(--cast-stock-lift); }
+.board { background: var(--board); color: var(--board-type); }
+.press { color: var(--coral); font-weight: 600; letter-spacing: -0.01em; transform: rotate(-3deg); text-shadow: 0 1px 0 oklch(var(--lit) / 0.5); }
+.fig { font-family: var(--font-code); }
+
+/* letterpress controls */
+.btn-card { background-color: var(--cotton); background-image: var(--tex-cotton); color: var(--card-foreground); text-shadow: 0.5px 0.75px 0 var(--cotton); box-shadow: var(--edge-stock), var(--cast-stock); border-radius: 8px; transition: transform var(--dur-short, 220ms) var(--ease-out), box-shadow var(--dur-short, 220ms) var(--ease-out); }
+.btn-ink { background: var(--board); color: var(--board-type); text-shadow: 0 -0.75px 0 var(--foreground); box-shadow: var(--cast-stock); border-radius: 8px; transition: transform var(--dur-short, 220ms) var(--ease-out), box-shadow var(--dur-short, 220ms) var(--ease-out); }
+.btn-card:hover, .btn-ink:hover { transform: translateY(-1px); box-shadow: var(--edge-stock), var(--cast-stock-lift); }
+.btn-card:active, .btn-ink:active { transform: translateY(1px); }
+
+/* --- hero animation: the scan finds a leaked key and ranks it, once, ~6s --- */
+.play > * { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .play .a-sheet { animation: rise 0.7s var(--ease-out) 0.2s both; }
+  .play .a-scan { animation: scanbar 1.5s ease 0.9s both; }
+  .play .a-hit { animation: hit 0.5s var(--ease-out) 2.1s both; }
+  .play .a-card { animation: rise 0.7s var(--ease-out) 2.6s both; }
+  .play .a-press { animation: press 0.6s var(--ease-out) 3.4s both; }
+  .play .a-row { animation: rise 0.5s var(--ease-out) var(--d, 0s) both; }
+}
+@media (prefers-reduced-motion: reduce) { .play > * { opacity: 1; } }
+.play { } /* when scripting is off the inline fallback class keeps content visible */
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes scanbar { 0% { opacity: 0; transform: translateY(-30%); } 14% { opacity: 0.5; } 80% { opacity: 0.5; } 100% { opacity: 0; transform: translateY(280%); } }
+@keyframes hit { 0% { opacity: 0; background-color: transparent; } 60% { opacity: 1; background-color: var(--sev-critical-bg); } 100% { opacity: 1; background-color: var(--sev-critical-bg); } }
+@keyframes press { 0% { opacity: 0; transform: rotate(-3deg) scale(1.4); } 70% { opacity: 1; transform: rotate(-3deg) scale(0.96); } 100% { opacity: 1; transform: rotate(-3deg) scale(1); } }
+.reveal { animation: rise 0.6s var(--ease-out) both; }
+
+/* --- app (dashboard) surfaces, in the Coral letterpress look --- */
+/* .box is the dashboard's panel; under Coral it is a cotton stock card, not a hard-bordered one */
+.box { background-color: var(--cotton); background-image: linear-gradient(100deg, var(--cotton), transparent 55%), var(--tex-cotton); color: var(--card-foreground); border: 0; border-radius: 10px; box-shadow: var(--edge-stock), var(--cast-stock); }
+.box-head { border-bottom: 1px solid var(--border); }
+/* figures are Geist Mono, like the theme's columns */
+.num { font-family: var(--font-code); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+/* the risk meter fill and the soft row-in */
+.meter-fill { transform-origin: left; animation: grow 320ms var(--ease-out) both; }
+.rise { animation: rise 180ms var(--ease-out) both; }
 @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
 @media (prefers-reduced-motion: reduce) {

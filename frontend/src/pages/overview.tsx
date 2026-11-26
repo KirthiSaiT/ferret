@@ -77,7 +77,7 @@ export function Overview() {
     <div className="grid gap-4">
       {error && <Alert variant="destructive"><AlertDescription>Could not load the overview: {error}</AlertDescription></Alert>}
 
-      <div className="box grid grid-cols-2 divide-foreground max-xl:[&>*:nth-child(n+3)]:border-t-2 max-xl:[&>*:nth-child(even)]:border-l-2 max-xl:[&>*]:border-foreground xl:grid-cols-4 xl:divide-x-2">
+      <div className="box grid grid-cols-2 divide-border max-xl:[&>*:nth-child(n+3)]:border-t max-xl:[&>*:nth-child(even)]:border-l max-xl:[&>*]:border-border xl:grid-cols-4 xl:divide-x">
         <Kpi label="Open findings" value={openTotal} hint={`${stats.data?.total ?? 0} tracked in total`} loading={stats.loading} />
         <Kpi label="Critical and high" value={critHigh} hint={critHigh ? 'Fix these first' : 'Nothing urgent'} loading={stats.loading} />
         <Kpi label="Confirmed active" value={stats.data?.open_active ?? 0} hint="Verified to still work" loading={stats.loading} />

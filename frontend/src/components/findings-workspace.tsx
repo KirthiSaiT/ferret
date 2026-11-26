@@ -82,7 +82,7 @@ export function FindingsWorkspace({ findings, hashBase, onChanged }: { findings:
   return (
     <div className="grid gap-4" onKeyDown={onKey}>
       <div className="flex flex-wrap items-stretch gap-3">
-        <div className="box flex flex-wrap divide-x-2 divide-foreground" role="group" aria-label="Filter by severity">
+        <div className="box flex flex-wrap divide-x-2 divide-border" role="group" aria-label="Filter by severity">
           {SEVERITIES.map((s) => {
             const on = sev.includes(s)
             return (
@@ -140,7 +140,7 @@ export function FindingsWorkspace({ findings, hashBase, onChanged }: { findings:
                 })}
               </TableBody>
             </Table>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-foreground p-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-border p-3">
               <div className="flex items-center gap-2">
                 <span className="text-muted-foreground">Rows</span>
                 <Select value={String(pageSize)} onValueChange={(v) => v && setPageSize(Number(v))} items={PAGE_SIZES.map((n) => ({ value: String(n), label: String(n) }))}>

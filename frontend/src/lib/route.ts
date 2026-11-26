@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 
-export type View = 'overview' | 'scan' | 'findings' | 'history' | 'settings'
-export const VIEWS: View[] = ['overview', 'scan', 'findings', 'history', 'settings']
+export type View = 'home' | 'overview' | 'scan' | 'findings' | 'history' | 'settings'
+/** The app views shown in the nav (the landing homepage is not a nav tab). */
+export const VIEWS: Exclude<View, 'home'>[] = ['overview', 'scan', 'findings', 'history', 'settings']
+const ALL: View[] = ['home', ...VIEWS]
 
 export interface Route { view: View; scan: number | null }
 
@@ -9,7 +11,7 @@ function read(): Route {
   const h = new URLSearchParams(window.location.hash.slice(1))
   const v = h.get('view') as View | null
   const scan = h.get('scan')
-  const view: View = v && VIEWS.includes(v) ? v : scan ? 'scan' : 'overview'
+  const view: View = v && ALL.includes(v) ? v : scan ? 'scan' : 'home'
   return { view, scan: scan && /^\d+$/.test(scan) ? Number(scan) : null }
 }
 

@@ -71,7 +71,7 @@ function ServerHistory({ version }: { version: number }) {
             {rows.length === 0 && <TableRow><TableCell colSpan={5} className="text-muted-foreground py-8 text-center">No {filter} scans.</TableCell></TableRow>}
           </TableBody>
         </Table>
-        <div className="flex items-center justify-end gap-2 border-t-2 border-foreground p-3">
+        <div className="flex items-center justify-end gap-2 border-t-2 border-border p-3">
           <span className="num text-muted-foreground">Page {cur + 1} of {pages}</span>
           <Button variant="outline" size="icon-sm" disabled={cur === 0} onClick={() => setPage(cur - 1)} aria-label="Previous page"><ChevronLeftIcon /></Button>
           <Button variant="outline" size="icon-sm" disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)} aria-label="Next page"><ChevronRightIcon /></Button>

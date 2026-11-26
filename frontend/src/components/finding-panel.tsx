@@ -58,7 +58,7 @@ export function FindingPanel({ finding, onRemediated }: { finding: Finding; onRe
           {detail.error ? <Alert variant="destructive"><AlertDescription>Could not load details: {detail.error}</AlertDescription></Alert>
             : detail.loading ? <Skeleton className="h-16 w-full" />
             : d && d.timeline.length ? (
-              <ol className="grid gap-3 border-l-2 border-foreground pl-4">{d.timeline.map((e, i) => (
+              <ol className="grid gap-3 border-l-2 border-border pl-4">{d.timeline.map((e, i) => (
                 <li key={i} className="grid">
                   <span className="font-semibold capitalize">{e.type.replace(/_/g, ' ')}</span>
                   <span className="text-muted-foreground">{e.detail}</span>

@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { SearchIcon, ShieldCheckIcon } from 'lucide-react'
 import { Toaster } from '@/components/ui/sonner'
 import { CommandMenu, NAV } from '@/components/command-menu'
+import { Landing } from '@/pages/landing'
 import { Overview } from '@/pages/overview'
 import { ScanPage } from '@/pages/scan'
 import { FindingsPage } from '@/pages/findings'
@@ -14,7 +15,7 @@ import { useAsync } from '@/lib/useAsync'
 import type { Pin } from '@/lib/prefs'
 import { cn } from '@/lib/utils'
 
-const TITLES: Record<View, { title: string; desc: string }> = {
+const TITLES: Record<Exclude<View, 'home'>, { title: string; desc: string }> = {
   overview: { title: 'Overview', desc: 'What’s exposed, how risky it is, and what ran lately.' },
   scan: { title: 'New scan', desc: 'Point SecretSentry at an image, repo or export to find leaked credentials.' },
   findings: { title: 'Findings', desc: 'Every leaked credential that is still open, riskiest first.' },
@@ -43,31 +44,33 @@ export default function App() {
     }
   }
 
+  if (route.view === 'home') return <Landing />
+
   const { title, desc } = TITLES[route.view]
-  const cell = (on: boolean) => cn('flex min-h-11 shrink-0 items-center gap-2 px-4 text-base font-semibold transition-colors focus-visible:outline-3 focus-visible:-outline-offset-3', on ? 'bg-primary text-primary-foreground' : 'bg-card hover:bg-muted')
+  const cell = (on: boolean) => cn('flex min-h-11 shrink-0 items-center gap-2 px-4 text-base font-medium transition-colors focus-visible:outline-3 focus-visible:-outline-offset-3', on ? 'bg-primary text-primary-foreground' : 'hover:bg-muted')
 
   return (
     <div className="min-h-dvh">
-      <a href="#main" className="bg-primary text-primary-foreground sr-only z-50 px-3 py-2 focus:not-sr-only focus:absolute focus:top-2 focus:left-2">Skip to content</a>
-      <header className="bg-background border-b-2 border-foreground">
-        <div className="mx-auto flex max-w-[1760px] flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2 sm:px-6 lg:px-8">
-          <a href={hrefFor('overview')} className="font-heading flex items-center gap-2 text-xl font-bold" aria-label="SecretSentry overview"><ShieldCheckIcon className="text-primary size-7" aria-hidden="true" />SecretSentry</a>
-          <nav aria-label="Main" className="order-3 flex max-w-full basis-full overflow-x-auto border-2 border-foreground lg:order-none lg:basis-auto">
+      <a href="#main" className="btn-ink sr-only z-50 px-3 py-2 focus:not-sr-only focus:absolute focus:top-2 focus:left-2">Skip to content</a>
+      <header className="border-border sticky top-0 z-30 border-b" style={{ background: 'var(--cotton)' }}>
+        <div className="mx-auto flex max-w-[1760px] flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2.5 sm:px-6 lg:px-8">
+          <a href={hrefFor('home')} className="font-heading flex items-center gap-2 text-xl font-semibold" aria-label="SecretSentry home"><ShieldCheckIcon className="size-7" style={{ color: 'var(--coral)' }} aria-hidden="true" />SecretSentry</a>
+          <nav aria-label="Main" className="border-border order-3 flex max-w-full basis-full overflow-x-auto rounded-lg border lg:order-none lg:basis-auto" style={{ boxShadow: 'var(--edge-stock)' }}>
             {VIEWS.filter((v) => v !== 'settings').map((v, i) => {
               const N = NAV[v]
               return (
-                <a key={v} href={hrefFor(v)} aria-current={route.view === v ? 'page' : undefined} className={cn(cell(route.view === v), i > 0 && 'border-l-2 border-foreground')}>
+                <a key={v} href={hrefFor(v)} aria-current={route.view === v ? 'page' : undefined} className={cn(cell(route.view === v), i > 0 && 'border-border border-l')}>
                   <N.icon className="size-5" aria-hidden="true" />{N.label}
-                  {v === 'findings' && open > 0 && <span className={cn('num px-1.5 text-sm font-bold', route.view === v ? 'bg-primary-foreground text-primary' : 'bg-foreground text-background')}>{open}</span>}
+                  {v === 'findings' && open > 0 && <span className={cn('num rounded-full px-1.5 text-sm font-semibold', route.view === v ? 'bg-primary-foreground text-primary' : 'text-background')} style={route.view === v ? undefined : { background: 'var(--coral)' }}>{open}</span>}
                 </a>
               )
             })}
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <button type="button" onClick={() => setPalette(true)} aria-label="Open command palette" className="hover:bg-muted bg-card flex min-h-11 items-center gap-2 border-2 border-foreground px-3 text-base font-semibold focus-visible:outline-3">
-              <SearchIcon className="size-5" aria-hidden="true" /><span className="hidden sm:inline">Search</span><kbd className="bg-muted hidden px-1.5 text-sm font-sans sm:inline">Ctrl K</kbd>
+            <button type="button" onClick={() => setPalette(true)} aria-label="Open command palette" className="hover:bg-muted border-border flex min-h-11 items-center gap-2 rounded-lg border px-3 text-base font-medium focus-visible:outline-3">
+              <SearchIcon className="size-5" aria-hidden="true" /><span className="hidden sm:inline">Search</span><kbd className="bg-muted hidden rounded px-1.5 text-sm font-sans sm:inline">Ctrl K</kbd>
             </button>
-            <a href={hrefFor('settings')} aria-current={route.view === 'settings' ? 'page' : undefined} className={cn(cell(route.view === 'settings'), 'border-2 border-foreground')}>
+            <a href={hrefFor('settings')} aria-current={route.view === 'settings' ? 'page' : undefined} className={cn(cell(route.view === 'settings'), 'border-border rounded-lg border')}>
               <NAV.settings.icon className="size-5" aria-hidden="true" /><span className="hidden sm:inline">Preferences</span>
             </a>
           </div>
