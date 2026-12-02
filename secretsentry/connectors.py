@@ -1,6 +1,8 @@
 """Source connectors. Each yields Item(surface, location, text, ref) for the pipeline."""
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import os
 import re
 import shutil
@@ -11,6 +13,25 @@ from typing import Iterator
 
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", "dist", "build"}
 MAX_BYTES = 1_000_000
+
+# A scan may run with credentials from a user-added connection instead of the server
+# environment. run_scan sets them for the duration of one scan via use_credentials();
+# connectors read them through cred(), which falls back to the environment.
+_cred_override: contextvars.ContextVar[dict] = contextvars.ContextVar("secretsentry_creds", default={})
+
+
+def cred(name: str, default=None):
+    v = _cred_override.get().get(name)
+    return v if v is not None else os.environ.get(name, default)
+
+
+@contextlib.contextmanager
+def use_credentials(creds: dict | None):
+    tok = _cred_override.set(creds or {})
+    try:
+        yield
+    finally:
+        _cred_override.reset(tok)
 
 
 @dataclass
@@ -319,7 +340,7 @@ class _Registry:
             raise RuntimeError(f"unsupported registry auth challenge: {challenge[:80]}")
         q = {"service": kv.get("service", ""), "scope": f"repository:{self.repo}:pull"}
         req = urllib.request.Request(kv["realm"] + "?" + urllib.parse.urlencode(q), headers={"User-Agent": "secretsentry"})
-        user, pw = os.environ.get("SECRETSENTRY_REGISTRY_USER"), os.environ.get("SECRETSENTRY_REGISTRY_PASSWORD")
+        user, pw = cred("SECRETSENTRY_REGISTRY_USER"), cred("SECRETSENTRY_REGISTRY_PASSWORD")
         if user and pw:
             req.add_header("Authorization", "Basic " + base64.b64encode(f"{user}:{pw}".encode()).decode())
         with urllib.request.urlopen(req, timeout=30) as r:
@@ -391,10 +412,10 @@ def _slack_call(base: str, token: str, method: str, **params) -> dict:
 
 
 def scan_slack_live(channel_filter: str = "*") -> Iterator[Item]:
-    token = os.environ.get("SECRETSENTRY_SLACK_TOKEN")
+    token = cred("SECRETSENTRY_SLACK_TOKEN")
     if not token:
         raise RuntimeError("set SECRETSENTRY_SLACK_TOKEN (bot token with channels:read + channels:history)")
-    base = os.environ.get("SECRETSENTRY_SLACK_API", "https://slack.com/api").rstrip("/")
+    base = cred("SECRETSENTRY_SLACK_API", "https://slack.com/api").rstrip("/")
     wanted = {c.strip().lstrip("#") for c in channel_filter.split(",") if c.strip()}
     cap = int(os.environ.get("SECRETSENTRY_SLACK_MAX_MESSAGES", "20000"))
     seen, cursor = 0, ""

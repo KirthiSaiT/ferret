@@ -10,7 +10,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import connectors
+from . import connections, connectors
 from .pipeline import run_scan
 from .storage import open_store
 
@@ -28,6 +28,15 @@ class ScanRequest(BaseModel):
     path: str
     include_history: bool = True
     kind: str = "devops"
+    connection_id: int | None = None   # scan a user's connected Slack/registry account
+
+
+class ConnectionRequest(BaseModel):
+    type: str                          # slack | registry | github
+    label: str = ""
+    secret: str
+    host: str = ""                     # registry host, e.g. ghcr.io or registry-1.docker.io
+    username: str = ""                 # registry username
 
 
 def friendly_error(e: Exception) -> str:
@@ -45,9 +54,9 @@ def friendly_error(e: Exception) -> str:
     return str(e)
 
 
-def _do_scan(scan_id: int, path: str, history: bool, kind: str = "filesystem"):
+def _do_scan(scan_id: int, path: str, history: bool, kind: str = "filesystem", creds: dict | None = None):
     try:
-        run_scan(store, path, history, scan_id, kind=kind)       # records done/failed itself
+        run_scan(store, path, history, scan_id, kind=kind, creds=creds)   # records done/failed itself
     except Exception as e:
         store.q("UPDATE scans SET error=? WHERE id=?", (friendly_error(e), scan_id))
 
@@ -58,10 +67,18 @@ def start_scan(req: ScanRequest, bg: BackgroundTasks):
         raise HTTPException(400, f"kind must be one of {sorted(connectors.KINDS)}")
     mode = connectors.KINDS[req.kind][1]
     target = req.path
+    creds: dict = {}
+    if req.connection_id is not None:
+        resolved = connections.creds_for(store, req.connection_id)
+        if resolved is None:
+            raise HTTPException(404, "connection not found")
+        conn_kind, creds = resolved
+        if conn_kind != req.kind:
+            raise HTTPException(400, f"connection is for {conn_kind!r} scans, not {req.kind!r}")
     if mode == "live":
-        # No filesystem access: req.path is only a channel filter. The token comes from the server env.
-        if not os.environ.get("SECRETSENTRY_SLACK_TOKEN"):
-            raise HTTPException(400, "SECRETSENTRY_SLACK_TOKEN is not configured on the server")
+        # No filesystem access: req.path is only a channel filter. The token comes from the connection or the server env.
+        if not (creds.get("SECRETSENTRY_SLACK_TOKEN") or os.environ.get("SECRETSENTRY_SLACK_TOKEN")):
+            raise HTTPException(400, "no Slack token: add a Slack connection or set SECRETSENTRY_SLACK_TOKEN")
         if len(target) > 500:
             raise HTTPException(400, "channel filter too long")
     elif mode == "registry":
@@ -91,7 +108,7 @@ def start_scan(req: ScanRequest, bg: BackgroundTasks):
         target = str(p)
     sid = store.q("INSERT INTO scans(root, status, started, kind) VALUES(?,?,?,?)",
                   (target, "running", time.time(), req.kind)).lastrowid
-    bg.add_task(_do_scan, sid, target, req.include_history, req.kind)
+    bg.add_task(_do_scan, sid, target, req.include_history, req.kind, creds)
     return {"scan_id": sid}
 
 
@@ -150,6 +167,36 @@ def remediate(fid: int):
 @app.get("/stats")
 def stats():
     return store.stats()
+
+
+# --- Connections: a user's own Slack / registry / GitHub accounts, validated and stored encrypted ---
+@app.get("/connections")
+def list_connections():
+    return connections.listing(store)
+
+
+@app.post("/connections", status_code=201)
+def add_connection(req: ConnectionRequest):
+    if req.type not in connections.TYPES:
+        raise HTTPException(400, f"type must be one of {sorted(connections.TYPES)}")
+    try:
+        return connections.create(store, req.type, req.label, req.secret, req.host, req.username)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/connections/{cid}/test")
+def test_connection(cid: int):
+    c = connections.retest(store, cid)
+    if c is None:
+        raise HTTPException(404)
+    return c
+
+
+@app.delete("/connections/{cid}", status_code=204)
+def remove_connection(cid: int):
+    if not connections.delete(store, cid):
+        raise HTTPException(404)
 
 
 # The dashboard is a React + shadcn/ui app built from frontend/ (npm run build). When that build exists it is served;

@@ -20,13 +20,19 @@ def _stream(root: str, kind: str, include_history: bool):
 
 
 def run_scan(store: Store, root: str, include_history: bool = True, scan_id: int | None = None,
-             validator: Validator | None = None, kind: str = "filesystem", alert_sink="default") -> dict:
-    """Runs a scan and records it in the scans table (created here if the caller didn't)."""
+             validator: Validator | None = None, kind: str = "filesystem", alert_sink="default",
+             creds: dict | None = None) -> dict:
+    """Runs a scan and records it in the scans table (created here if the caller didn't).
+
+    creds, when given, come from a user's connection and override the server
+    environment for this scan only (e.g. that user's Slack token or registry login).
+    """
     if scan_id is None:
         scan_id = store.q("INSERT INTO scans(root, status, started, kind) VALUES(?,?,?,?)",
                           (root, "running", time.time(), kind)).lastrowid
     try:
-        res = _run(store, root, include_history, scan_id, validator or default_validator(), kind, alert_sink)
+        with connectors.use_credentials(creds):
+            res = _run(store, root, include_history, scan_id, validator or default_validator(), kind, alert_sink)
     except Exception as e:
         store.q("UPDATE scans SET status='failed', finished=?, error=? WHERE id=?", (time.time(), str(e), scan_id))
         raise

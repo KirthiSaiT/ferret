@@ -42,6 +42,10 @@ PG_SCHEMA = [
         surface TEXT, location TEXT, line INTEGER, in_history INTEGER,
         UNIQUE(scan_id, finding_id, surface, location, line))""",
     "CREATE INDEX IF NOT EXISTS idx_scanloc_scan ON scan_locations(scan_id)",
+    """CREATE TABLE IF NOT EXISTS connections(
+        id BIGSERIAL PRIMARY KEY, type TEXT, label TEXT, host TEXT DEFAULT '', username TEXT DEFAULT '',
+        secret_enc TEXT, masked TEXT, status TEXT DEFAULT 'unknown', detail TEXT DEFAULT '',
+        created DOUBLE PRECISION, last_used DOUBLE PRECISION)""",
 ]
 
 

@@ -21,6 +21,9 @@ frontend/node_modules
 .env.*
 !.env.example
 *.local
+# Encryption key for stored connection credentials (generated per machine)
+*.key
+secretsentry.key
 
 # Tooling folders created on this machine
 .hallmark/
