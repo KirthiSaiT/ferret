@@ -1,5 +1,7 @@
 # SecretSentry
 
+[![CI](https://github.com/KirthiSaiT/ferret/actions/workflows/ci.yml/badge.svg)](https://github.com/KirthiSaiT/ferret/actions/workflows/ci.yml)
+
 Detection and risk prioritization of leaked credentials in DevOps environments.
 
 ```
