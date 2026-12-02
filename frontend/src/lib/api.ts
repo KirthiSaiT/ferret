@@ -32,6 +32,20 @@ export interface Scan {
   suppressed?: number | null
 }
 export interface Stats { total: number; open_active: number; open_by_severity: Record<string, number> }
+export type ConnType = 'slack' | 'registry' | 'github'
+export interface Connection {
+  id: number
+  type: ConnType
+  label: string
+  host: string
+  username: string
+  masked: string
+  status: string
+  detail: string
+  created: number
+  last_used: number
+}
+export interface NewConnection { type: ConnType; label: string; secret: string; host?: string; username?: string }
 export interface FindingDetail extends Finding {
   locations: Location[]
   timeline: { ts: number; type: string; detail: string }[]
@@ -51,9 +65,14 @@ export const api = {
   findings: () => j<Finding[]>('/findings?state=open'),
   finding: (id: number) => j<FindingDetail>(`/findings/${id}`),
   stats: () => j<Stats>('/stats'),
-  startScan: (path: string, kind: string) =>
-    j<{ scan_id: number }>('/scans', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path, kind }) }),
+  startScan: (path: string, kind: string, connectionId?: number | null) =>
+    j<{ scan_id: number }>('/scans', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path, kind, ...(connectionId ? { connection_id: connectionId } : {}) }) }),
   remediate: (id: number) => j<{ ok: boolean }>(`/findings/${id}/remediate`, { method: 'POST' }),
+  connections: () => j<Connection[]>('/connections'),
+  addConnection: (c: NewConnection) =>
+    j<Connection>('/connections', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) }),
+  testConnection: (id: number) => j<Connection>(`/connections/${id}/test`, { method: 'POST' }),
+  deleteConnection: (id: number) => j<unknown>(`/connections/${id}`, { method: 'DELETE' }),
 }
 
 export const KINDS: { value: string; label: string; placeholder: string; hint: string }[] = [

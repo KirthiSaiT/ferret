@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ClockIcon, KeyRoundIcon, LayoutDashboardIcon, PinIcon, ScanSearchIcon, SlidersHorizontalIcon } from 'lucide-react'
+import { ClockIcon, KeyRoundIcon, LayoutDashboardIcon, PinIcon, PlugIcon, ScanSearchIcon, SlidersHorizontalIcon } from 'lucide-react'
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command'
 import { api, kindLabel, when } from '@/lib/api'
 import { usePrefs, type Pin } from '@/lib/prefs'
@@ -10,6 +10,7 @@ const NAV: Record<Exclude<View, 'home'>, { label: string; icon: typeof ClockIcon
   overview: { label: 'Overview', icon: LayoutDashboardIcon },
   scan: { label: 'New scan', icon: ScanSearchIcon },
   findings: { label: 'Findings', icon: KeyRoundIcon },
+  connections: { label: 'Connections', icon: PlugIcon },
   history: { label: 'Scan history', icon: ClockIcon },
   settings: { label: 'Preferences', icon: SlidersHorizontalIcon },
 }

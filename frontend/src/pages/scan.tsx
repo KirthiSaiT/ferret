@@ -30,10 +30,14 @@ export function ScanPage({ scanId, version, onStarted, onChanged }: { scanId: nu
   const [findings, setFindings] = useState<Finding[]>([])
   const [error, setError] = useState<string | null>(null)
   const [cloud, setCloud] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const [connectionId, setConnectionId] = useState<number | null>(null)
   const reopened = useRef(false)
   const recent = useAsync(() => api.scans(8), [scanId])
+  const conns = useAsync(api.connections, [])
 
   const meta = KINDS.find((k) => k.value === kind) ?? KINDS[0]
+  const connType = kind === 'slack-live' ? 'slack' : kind === 'registry' ? 'registry' : null
+  const usable = (conns.data ?? []).filter((c) => c.type === connType)
   const trimmed = target.trim()
   const pinned = prefs.pins.some((p) => p.kind === kind && p.target === trimmed)
   const pins = prefs.pins.filter((p) => p.kind === kind)
@@ -90,7 +94,7 @@ export function ScanPage({ scanId, version, onStarted, onChanged }: { scanId: nu
     setStarting(true)
     if (prefs.remember) set({ last: { ...prefs.last, kind, target: trimmed } })
     try {
-      const { scan_id } = await api.startScan(trimmed, kind)
+      const { scan_id } = await api.startScan(trimmed, kind, connectionId)
       toast.info('Scan started', { description: trimmed })
       onStarted(scan_id)
     } catch (err) {
@@ -113,7 +117,7 @@ export function ScanPage({ scanId, version, onStarted, onChanged }: { scanId: nu
         <div className="grid items-end gap-3 lg:grid-cols-[20rem_minmax(0,1fr)_auto_auto]">
           <div className="grid gap-1.5">
             <Label htmlFor="source" className="text-base font-semibold">Source type</Label>
-            <Select value={kind} onValueChange={(v) => v && setKind(v)} items={KINDS.map((k) => ({ value: k.value, label: k.label }))}>
+            <Select value={kind} onValueChange={(v) => { if (v) { setKind(v); setConnectionId(null) } }} items={KINDS.map((k) => ({ value: k.value, label: k.label }))}>
               <SelectTrigger id="source" className="w-full"><SelectValue /></SelectTrigger>
               <SelectContent>{KINDS.map((k) => <SelectItem key={k.value} value={k.value}>{k.label}</SelectItem>)}</SelectContent>
             </Select>
@@ -129,6 +133,22 @@ export function ScanPage({ scanId, version, onStarted, onChanged }: { scanId: nu
           <Button type="button" variant="outline" disabled={!trimmed} onClick={togglePin}>{pinned ? <><PinOffIcon data-icon="inline-start" />Unpin</> : <><PinIcon data-icon="inline-start" />Pin</>}</Button>
         </div>
         <p id="target-help" className={invalid ? 'text-destructive font-semibold' : 'text-muted-foreground'}>{invalid ? 'Enter an image name or path first.' : meta.hint}</p>
+        {connType && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Label htmlFor="conn" className="font-semibold">Account</Label>
+            {usable.length > 0 ? (
+              <Select value={connectionId ? String(connectionId) : 'server'} onValueChange={(v) => setConnectionId(v && v !== 'server' ? Number(v) : null)} items={[{ value: 'server', label: 'Server default' }, ...usable.map((c) => ({ value: String(c.id), label: c.label || c.type }))]}>
+                <SelectTrigger id="conn" className="w-72"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="server">Server default ({connType === 'slack' ? 'env token' : 'env credentials'})</SelectItem>
+                  {usable.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.label || c.type} — {c.masked}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            ) : (
+              <span className="text-muted-foreground">No {connType} connection yet. <a href={hrefFor('connections')} className="text-foreground underline underline-offset-4">Add one</a> to scan your own account.</span>
+            )}
+          </div>
+        )}
         {(pins.length > 0 || kind === 'registry') && (
           <div className="flex flex-wrap items-center gap-2">
             {pins.length > 0 && <span className="text-muted-foreground font-semibold">Pinned</span>}

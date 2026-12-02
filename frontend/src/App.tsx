@@ -7,6 +7,7 @@ import { Landing } from '@/pages/landing'
 import { Overview } from '@/pages/overview'
 import { ScanPage } from '@/pages/scan'
 import { FindingsPage } from '@/pages/findings'
+import { ConnectionsPage } from '@/pages/connections'
 import { HistoryPage } from '@/pages/history'
 import { SettingsPage } from '@/pages/settings'
 import { api } from '@/lib/api'
@@ -19,6 +20,7 @@ const TITLES: Record<Exclude<View, 'home'>, { title: string; desc: string }> = {
   overview: { title: 'Overview', desc: 'What’s exposed, how risky it is, and what ran lately.' },
   scan: { title: 'New scan', desc: 'Point SecretSentry at an image, repo or export to find leaked credentials.' },
   findings: { title: 'Findings', desc: 'Every leaked credential that is still open, riskiest first.' },
+  connections: { title: 'Connections', desc: 'Connect your own Slack, container registry or GitHub account to scan it.' },
   history: { title: 'Scan history', desc: 'Everything you’ve scanned. Open a scan to see what it found.' },
   settings: { title: 'Preferences', desc: 'Choose what SecretSentry remembers for you. Saved in this browser only.' },
 }
@@ -85,6 +87,7 @@ export default function App() {
         {route.view === 'overview' && <Overview key={version} />}
         {route.view === 'scan' && <ScanPage scanId={route.scan} version={version} onStarted={(id) => go('scan', id)} onChanged={() => { bump(); refreshStats() }} />}
         {route.view === 'findings' && <FindingsPage version={version} onChanged={bump} />}
+        {route.view === 'connections' && <ConnectionsPage />}
         {route.view === 'history' && <HistoryPage version={version} />}
         {route.view === 'settings' && <SettingsPage />}
       </main>

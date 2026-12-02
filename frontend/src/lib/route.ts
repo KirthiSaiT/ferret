@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 
-export type View = 'home' | 'overview' | 'scan' | 'findings' | 'history' | 'settings'
+export type View = 'home' | 'overview' | 'scan' | 'findings' | 'connections' | 'history' | 'settings'
 /** The app views shown in the nav (the landing homepage is not a nav tab). */
-export const VIEWS: Exclude<View, 'home'>[] = ['overview', 'scan', 'findings', 'history', 'settings']
+export const VIEWS: Exclude<View, 'home'>[] = ['overview', 'scan', 'findings', 'connections', 'history', 'settings']
 const ALL: View[] = ['home', ...VIEWS]
 
 export interface Route { view: View; scan: number | null }
