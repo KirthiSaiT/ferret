@@ -22,19 +22,23 @@ import time
 
 # Postgres schema: same shape as storage.SCHEMA, with serial PKs and no SQLite-only types.
 PG_SCHEMA = [
+    """CREATE TABLE IF NOT EXISTS users(
+        id BIGSERIAL PRIMARY KEY, email TEXT UNIQUE NOT NULL, password_hash TEXT, created DOUBLE PRECISION)""",
+    """CREATE TABLE IF NOT EXISTS sessions(
+        token TEXT PRIMARY KEY, user_id BIGINT NOT NULL, created DOUBLE PRECISION, expires DOUBLE PRECISION)""",
     """CREATE TABLE IF NOT EXISTS findings(
-        id BIGSERIAL PRIMARY KEY, fingerprint TEXT UNIQUE NOT NULL, rule_id TEXT, service TEXT,
+        id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL DEFAULT 1, fingerprint TEXT NOT NULL, rule_id TEXT, service TEXT,
         masked TEXT, criticality DOUBLE PRECISION, confidence DOUBLE PRECISION,
         status TEXT DEFAULT 'unknown', scope DOUBLE PRECISION DEFAULT 0.5, validation_detail TEXT DEFAULT '',
         score DOUBLE PRECISION DEFAULT 0, severity TEXT DEFAULT 'low', state TEXT DEFAULT 'open',
-        first_seen DOUBLE PRECISION, last_seen DOUBLE PRECISION)""",
+        first_seen DOUBLE PRECISION, last_seen DOUBLE PRECISION, UNIQUE(user_id, fingerprint))""",
     """CREATE TABLE IF NOT EXISTS locations(
         id BIGSERIAL PRIMARY KEY, finding_id BIGINT NOT NULL, surface TEXT, location TEXT, line INTEGER,
         in_history INTEGER, UNIQUE(finding_id, surface, location, line))""",
     """CREATE TABLE IF NOT EXISTS events(
         id BIGSERIAL PRIMARY KEY, finding_id BIGINT NOT NULL, ts DOUBLE PRECISION, type TEXT, detail TEXT)""",
     """CREATE TABLE IF NOT EXISTS scans(
-        id BIGSERIAL PRIMARY KEY, root TEXT, status TEXT, started DOUBLE PRECISION, finished DOUBLE PRECISION,
+        id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL DEFAULT 1, root TEXT, status TEXT, started DOUBLE PRECISION, finished DOUBLE PRECISION,
         items INTEGER DEFAULT 0, new_findings INTEGER DEFAULT 0, error TEXT, kind TEXT, detail TEXT,
         suppressed INTEGER DEFAULT 0)""",
     """CREATE TABLE IF NOT EXISTS scan_locations(
@@ -43,7 +47,7 @@ PG_SCHEMA = [
         UNIQUE(scan_id, finding_id, surface, location, line))""",
     "CREATE INDEX IF NOT EXISTS idx_scanloc_scan ON scan_locations(scan_id)",
     """CREATE TABLE IF NOT EXISTS connections(
-        id BIGSERIAL PRIMARY KEY, type TEXT, label TEXT, host TEXT DEFAULT '', username TEXT DEFAULT '',
+        id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL DEFAULT 1, type TEXT, label TEXT, host TEXT DEFAULT '', username TEXT DEFAULT '',
         secret_enc TEXT, masked TEXT, status TEXT DEFAULT 'unknown', detail TEXT DEFAULT '',
         created DOUBLE PRECISION, last_used DOUBLE PRECISION)""",
 ]
@@ -116,9 +120,11 @@ class PgStore:
         self.q("INSERT INTO events(finding_id, ts, type, detail) VALUES(?,?,?,?)",
                (finding_id, time.time(), type_, detail))
 
-    def stats(self) -> dict:
+    def stats(self, user_id: int | None = None) -> dict:
+        u = " AND user_id=?" if user_id is not None else ""
+        a = (user_id,) if user_id is not None else ()
         by_sev = {r["severity"]: r["n"] for r in self.rows(
-            "SELECT severity, COUNT(*) n FROM findings WHERE state='open' GROUP BY severity")}
-        tot = self.rows("SELECT COUNT(*) n FROM findings")[0]["n"]
-        active = self.rows("SELECT COUNT(*) n FROM findings WHERE status='active' AND state='open'")[0]["n"]
+            f"SELECT severity, COUNT(*) n FROM findings WHERE state='open'{u} GROUP BY severity", a)}
+        tot = self.rows(f"SELECT COUNT(*) n FROM findings WHERE 1=1{u}", a)[0]["n"]
+        active = self.rows(f"SELECT COUNT(*) n FROM findings WHERE status='active' AND state='open'{u}", a)[0]["n"]
         return {"total": tot, "open_active": active, "open_by_severity": by_sev}

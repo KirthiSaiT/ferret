@@ -9,19 +9,23 @@ import threading
 import time
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS users(
+  id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, password_hash TEXT, created REAL);
+CREATE TABLE IF NOT EXISTS sessions(
+  token TEXT PRIMARY KEY, user_id INTEGER NOT NULL, created REAL, expires REAL);
 CREATE TABLE IF NOT EXISTS findings(
-  id INTEGER PRIMARY KEY, fingerprint TEXT UNIQUE NOT NULL, rule_id TEXT, service TEXT,
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL DEFAULT 1, fingerprint TEXT NOT NULL, rule_id TEXT, service TEXT,
   masked TEXT, criticality REAL, confidence REAL,
   status TEXT DEFAULT 'unknown', scope REAL DEFAULT 0.5, validation_detail TEXT DEFAULT '',
   score REAL DEFAULT 0, severity TEXT DEFAULT 'low', state TEXT DEFAULT 'open',
-  first_seen REAL, last_seen REAL);
+  first_seen REAL, last_seen REAL, UNIQUE(user_id, fingerprint));
 CREATE TABLE IF NOT EXISTS locations(
   id INTEGER PRIMARY KEY, finding_id INTEGER NOT NULL, surface TEXT, location TEXT, line INTEGER,
   in_history INTEGER, UNIQUE(finding_id, surface, location, line));
 CREATE TABLE IF NOT EXISTS events(
   id INTEGER PRIMARY KEY, finding_id INTEGER NOT NULL, ts REAL, type TEXT, detail TEXT);
 CREATE TABLE IF NOT EXISTS scans(
-  id INTEGER PRIMARY KEY, root TEXT, status TEXT, started REAL, finished REAL,
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL DEFAULT 1, root TEXT, status TEXT, started REAL, finished REAL,
   items INTEGER DEFAULT 0, new_findings INTEGER DEFAULT 0, error TEXT, kind TEXT, detail TEXT,
   suppressed INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS scan_locations(
@@ -30,7 +34,7 @@ CREATE TABLE IF NOT EXISTS scan_locations(
   UNIQUE(scan_id, finding_id, surface, location, line));
 CREATE INDEX IF NOT EXISTS idx_scanloc_scan ON scan_locations(scan_id);
 CREATE TABLE IF NOT EXISTS connections(
-  id INTEGER PRIMARY KEY, type TEXT, label TEXT, host TEXT DEFAULT '', username TEXT DEFAULT '',
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL DEFAULT 1, type TEXT, label TEXT, host TEXT DEFAULT '', username TEXT DEFAULT '',
   secret_enc TEXT, masked TEXT, status TEXT DEFAULT 'unknown', detail TEXT DEFAULT '',
   created REAL, last_used REAL);
 """
@@ -48,6 +52,12 @@ class Store:
                     self.db.execute(f"ALTER TABLE scans ADD COLUMN {col}")
                 except sqlite3.OperationalError:
                     pass
+            for table in ("findings", "scans", "connections"):                               # add per-user ownership to older databases
+                try:
+                    self.db.execute(f"ALTER TABLE {table} ADD COLUMN user_id INTEGER NOT NULL DEFAULT 1")
+                except sqlite3.OperationalError:
+                    pass
+            self.db.commit()
 
     def q(self, sql: str, args: tuple = ()):
         with self.lock:
@@ -63,11 +73,13 @@ class Store:
         self.q("INSERT INTO events(finding_id, ts, type, detail) VALUES(?,?,?,?)",
                (finding_id, time.time(), type_, detail))
 
-    def stats(self) -> dict:
+    def stats(self, user_id: int | None = None) -> dict:
+        u = " AND user_id=?" if user_id is not None else ""
+        a = (user_id,) if user_id is not None else ()
         by_sev = {r["severity"]: r["n"] for r in self.rows(
-            "SELECT severity, COUNT(*) n FROM findings WHERE state='open' GROUP BY severity")}
-        tot = self.rows("SELECT COUNT(*) n FROM findings")[0]["n"]
-        active = self.rows("SELECT COUNT(*) n FROM findings WHERE status='active' AND state='open'")[0]["n"]
+            f"SELECT severity, COUNT(*) n FROM findings WHERE state='open'{u} GROUP BY severity", a)}
+        tot = self.rows(f"SELECT COUNT(*) n FROM findings WHERE 1=1{u}", a)[0]["n"]
+        active = self.rows(f"SELECT COUNT(*) n FROM findings WHERE status='active' AND state='open'{u}", a)[0]["n"]
         return {"total": tot, "open_active": active, "open_by_severity": by_sev}
 
 

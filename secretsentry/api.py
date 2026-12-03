@@ -5,12 +5,12 @@ import os
 import time
 from pathlib import Path
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import connections, connectors
+from . import auth, connections, connectors
 from .pipeline import run_scan
 from .storage import open_store
 
@@ -22,6 +22,53 @@ store = open_store(os.environ.get("SECRETSENTRY_DB", "secretsentry.db"))
 def allowed_roots() -> list[Path]:
     raw = os.environ.get("SECRETSENTRY_SCAN_ROOTS")
     return [Path(p).resolve() for p in raw.split(os.pathsep)] if raw else [Path.cwd().resolve()]
+
+
+# --- Auth: email + password accounts; each account's connections, scans and findings are isolated ---
+def current_user(request: Request) -> dict:
+    user = auth.user_for_token(store, request.cookies.get(auth.COOKIE))
+    if not user:
+        raise HTTPException(401, "sign in required")
+    return user
+
+
+class Credentials(BaseModel):
+    email: str
+    password: str
+
+
+def _set_session_cookie(resp: Response, token: str):
+    resp.set_cookie(auth.COOKIE, token, max_age=auth.SESSION_TTL, httponly=True, samesite="lax", path="/")
+
+
+@app.post("/auth/signup", status_code=201)
+def auth_signup(body: Credentials, resp: Response):
+    try:
+        user = auth.signup(store, body.email, body.password)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    _set_session_cookie(resp, auth.create_session(store, user["id"]))
+    return user
+
+
+@app.post("/auth/login")
+def auth_login(body: Credentials, resp: Response):
+    user = auth.authenticate(store, body.email, body.password)
+    if not user:
+        raise HTTPException(401, "wrong email or password")
+    _set_session_cookie(resp, auth.create_session(store, user["id"]))
+    return user
+
+
+@app.post("/auth/logout", status_code=204)
+def auth_logout(request: Request, resp: Response):
+    auth.logout(store, request.cookies.get(auth.COOKIE))
+    resp.delete_cookie(auth.COOKIE, path="/")
+
+
+@app.get("/auth/me")
+def auth_me(user: dict = Depends(current_user)):
+    return user
 
 
 class ScanRequest(BaseModel):
@@ -54,22 +101,22 @@ def friendly_error(e: Exception) -> str:
     return str(e)
 
 
-def _do_scan(scan_id: int, path: str, history: bool, kind: str = "filesystem", creds: dict | None = None):
+def _do_scan(scan_id: int, path: str, history: bool, kind: str = "filesystem", creds: dict | None = None, user_id: int = 1):
     try:
-        run_scan(store, path, history, scan_id, kind=kind, creds=creds)   # records done/failed itself
+        run_scan(store, path, history, scan_id, kind=kind, creds=creds, user_id=user_id)   # records done/failed itself
     except Exception as e:
         store.q("UPDATE scans SET error=? WHERE id=?", (friendly_error(e), scan_id))
 
 
 @app.post("/scans", status_code=202)
-def start_scan(req: ScanRequest, bg: BackgroundTasks):
+def start_scan(req: ScanRequest, bg: BackgroundTasks, user: dict = Depends(current_user)):
     if req.kind not in connectors.KINDS:
         raise HTTPException(400, f"kind must be one of {sorted(connectors.KINDS)}")
     mode = connectors.KINDS[req.kind][1]
     target = req.path
     creds: dict = {}
     if req.connection_id is not None:
-        resolved = connections.creds_for(store, req.connection_id)
+        resolved = connections.creds_for(store, req.connection_id, user["id"])
         if resolved is None:
             raise HTTPException(404, "connection not found")
         conn_kind, creds = resolved
@@ -106,30 +153,30 @@ def start_scan(req: ScanRequest, bg: BackgroundTasks):
         if mode in ("file", "docker") and not p.is_file():
             raise HTTPException(400, "path is not a file")
         target = str(p)
-    sid = store.q("INSERT INTO scans(root, status, started, kind) VALUES(?,?,?,?)",
-                  (target, "running", time.time(), req.kind)).lastrowid
-    bg.add_task(_do_scan, sid, target, req.include_history, req.kind, creds)
+    sid = store.q("INSERT INTO scans(user_id, root, status, started, kind) VALUES(?,?,?,?,?)",
+                  (user["id"], target, "running", time.time(), req.kind)).lastrowid
+    bg.add_task(_do_scan, sid, target, req.include_history, req.kind, creds, user["id"])
     return {"scan_id": sid}
 
 
 @app.get("/scans")
-def recent_scans(limit: int = 15):
+def recent_scans(limit: int = 15, user: dict = Depends(current_user)):
     return store.rows("SELECT id, root, kind, status, started, finished, items, new_findings, error"
-                      " FROM scans ORDER BY id DESC LIMIT ?", (min(limit, 100),))
+                      " FROM scans WHERE user_id=? ORDER BY id DESC LIMIT ?", (user["id"], min(limit, 100)))
 
 
 @app.get("/scans/{sid}")
-def get_scan(sid: int):
-    r = store.rows("SELECT * FROM scans WHERE id=?", (sid,))
+def get_scan(sid: int, user: dict = Depends(current_user)):
+    r = store.rows("SELECT * FROM scans WHERE id=? AND user_id=?", (sid, user["id"]))
     if not r:
         raise HTTPException(404)
     return r[0]
 
 
 @app.get("/scans/{sid}/findings")
-def scan_findings(sid: int):
+def scan_findings(sid: int, user: dict = Depends(current_user)):
     """Only what THIS scan found (e.g. one image), ranked, with where in the scan it was seen."""
-    if not store.rows("SELECT 1 FROM scans WHERE id=?", (sid,)):
+    if not store.rows("SELECT 1 FROM scans WHERE id=? AND user_id=?", (sid, user["id"])):
         raise HTTPException(404)
     out = store.rows("SELECT f.* FROM findings f WHERE f.id IN (SELECT finding_id FROM scan_locations WHERE scan_id=?)"
                      " ORDER BY f.score DESC", (sid,))
@@ -140,14 +187,15 @@ def scan_findings(sid: int):
 
 
 @app.get("/findings")
-def list_findings(state: str = "open", min_score: float = 0):
+def list_findings(state: str = "open", min_score: float = 0, user: dict = Depends(current_user)):
     return store.rows("SELECT f.*, (SELECT COUNT(*) FROM locations l WHERE l.finding_id=f.id) AS location_count"
-                      " FROM findings f WHERE state=? AND score>=? ORDER BY score DESC", (state, min_score))
+                      " FROM findings f WHERE state=? AND score>=? AND user_id=? ORDER BY score DESC",
+                      (state, min_score, user["id"]))
 
 
 @app.get("/findings/{fid}")
-def get_finding(fid: int):
-    r = store.rows("SELECT * FROM findings WHERE id=?", (fid,))
+def get_finding(fid: int, user: dict = Depends(current_user)):
+    r = store.rows("SELECT * FROM findings WHERE id=? AND user_id=?", (fid, user["id"]))
     if not r:
         raise HTTPException(404)
     return {**r[0],
@@ -156,8 +204,8 @@ def get_finding(fid: int):
 
 
 @app.post("/findings/{fid}/remediate")
-def remediate(fid: int):
-    if not store.rows("SELECT 1 FROM findings WHERE id=?", (fid,)):
+def remediate(fid: int, user: dict = Depends(current_user)):
+    if not store.rows("SELECT 1 FROM findings WHERE id=? AND user_id=?", (fid, user["id"])):
         raise HTTPException(404)
     store.q("UPDATE findings SET state='remediated' WHERE id=?", (fid,))
     store.event(fid, "remediated", "marked remediated")
@@ -165,37 +213,37 @@ def remediate(fid: int):
 
 
 @app.get("/stats")
-def stats():
-    return store.stats()
+def stats(user: dict = Depends(current_user)):
+    return store.stats(user["id"])
 
 
 # --- Connections: a user's own Slack / registry / GitHub accounts, validated and stored encrypted ---
 @app.get("/connections")
-def list_connections():
-    return connections.listing(store)
+def list_connections(user: dict = Depends(current_user)):
+    return connections.listing(store, user["id"])
 
 
 @app.post("/connections", status_code=201)
-def add_connection(req: ConnectionRequest):
+def add_connection(req: ConnectionRequest, user: dict = Depends(current_user)):
     if req.type not in connections.TYPES:
         raise HTTPException(400, f"type must be one of {sorted(connections.TYPES)}")
     try:
-        return connections.create(store, req.type, req.label, req.secret, req.host, req.username)
+        return connections.create(store, req.type, req.label, req.secret, req.host, req.username, user_id=user["id"])
     except ValueError as e:
         raise HTTPException(400, str(e))
 
 
 @app.post("/connections/{cid}/test")
-def test_connection(cid: int):
-    c = connections.retest(store, cid)
+def test_connection(cid: int, user: dict = Depends(current_user)):
+    c = connections.retest(store, cid, user["id"])
     if c is None:
         raise HTTPException(404)
     return c
 
 
 @app.delete("/connections/{cid}", status_code=204)
-def remove_connection(cid: int):
-    if not connections.delete(store, cid):
+def remove_connection(cid: int, user: dict = Depends(current_user)):
+    if not connections.delete(store, cid, user["id"]):
         raise HTTPException(404)
 
 

@@ -65,6 +65,12 @@ counted as "third-party matches ignored" so you can see what was filtered. Every
 No scanner is exact: expect some false positives (check the confidence column) and misses (secrets in
 binaries, compressed or zstd layers, or formats without a rule). Layers over `SECRETSENTRY_MAX_LAYER_MB` (200) are skipped.
 
+## Accounts (multi-user)
+The dashboard requires an account: sign up with an email and password, and your connections, scans and findings are
+private to you. Passwords are hashed with scrypt; a session is an httponly cookie backed by a server-side token.
+The first account created on an existing database inherits the data already in it. Connection credentials are
+encrypted with `SECRETSENTRY_SECRET_KEY` (see Storage below).
+
 ## Safety
 Raw secrets are never stored (fingerprint + masked preview only, in alerts too). Validation is read-only and off
 by default. The API only scans under `SECRETSENTRY_SCAN_ROOTS`.

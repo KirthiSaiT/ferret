@@ -140,6 +140,7 @@ def test_scan_scoped_api_results(tmp_path, monkeypatch):
     monkeypatch.setenv("SECRETSENTRY_SCAN_ROOTS", str(tmp_path))
     import secretsentry.api as api
     c = TestClient(importlib.reload(api).app)
+    c.post("/auth/signup", json={"email": "t@example.com", "password": "password123"})
     a = c.post("/scans", json={"path": str(tmp_path / "a"), "kind": "filesystem", "include_history": False}).json()["scan_id"]
     b = c.post("/scans", json={"path": str(tmp_path / "b"), "kind": "filesystem", "include_history": False}).json()["scan_id"]
     fa, fb = c.get(f"/scans/{a}/findings").json(), c.get(f"/scans/{b}/findings").json()
@@ -163,6 +164,7 @@ def test_registry_api_is_gated(tmp_path, monkeypatch):
     monkeypatch.delenv("SECRETSENTRY_ALLOW_REGISTRY_PULL", raising=False)
     import secretsentry.api as api
     c = TestClient(importlib.reload(api).app)
+    c.post("/auth/signup", json={"email": "t@example.com", "password": "password123"})
     assert c.post("/scans", json={"path": "nginx", "kind": "registry"}).status_code == 403
     monkeypatch.setenv("SECRETSENTRY_ALLOW_REGISTRY_PULL", "1")
     assert c.post("/scans", json={"path": "--bad", "kind": "registry"}).status_code == 400

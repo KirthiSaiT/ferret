@@ -21,18 +21,19 @@ def _stream(root: str, kind: str, include_history: bool):
 
 def run_scan(store: Store, root: str, include_history: bool = True, scan_id: int | None = None,
              validator: Validator | None = None, kind: str = "filesystem", alert_sink="default",
-             creds: dict | None = None) -> dict:
+             creds: dict | None = None, user_id: int = 1) -> dict:
     """Runs a scan and records it in the scans table (created here if the caller didn't).
 
     creds, when given, come from a user's connection and override the server
     environment for this scan only (e.g. that user's Slack token or registry login).
+    user_id owns the scan and its findings, so each account sees only its own.
     """
     if scan_id is None:
-        scan_id = store.q("INSERT INTO scans(root, status, started, kind) VALUES(?,?,?,?)",
-                          (root, "running", time.time(), kind)).lastrowid
+        scan_id = store.q("INSERT INTO scans(user_id, root, status, started, kind) VALUES(?,?,?,?,?)",
+                          (user_id, root, "running", time.time(), kind)).lastrowid
     try:
         with connectors.use_credentials(creds):
-            res = _run(store, root, include_history, scan_id, validator or default_validator(), kind, alert_sink)
+            res = _run(store, root, include_history, scan_id, validator or default_validator(), kind, alert_sink, user_id)
     except Exception as e:
         store.q("UPDATE scans SET status='failed', finished=?, error=? WHERE id=?", (time.time(), str(e), scan_id))
         raise
@@ -41,7 +42,7 @@ def run_scan(store: Store, root: str, include_history: bool = True, scan_id: int
     return {**res, "scan_id": scan_id}
 
 
-def _run(store, root, include_history, scan_id, validator, kind, alert_sink) -> dict:
+def _run(store, root, include_history, scan_id, validator, kind, alert_sink, user_id=1) -> dict:
     sink = alerts.default_sink() if alert_sink == "default" else alert_sink
     n_items, suppressed, touched, new_ids = 0, 0, {}, set()   # touched: finding_id -> (rule_id, secret)
 
@@ -57,15 +58,15 @@ def _run(store, root, include_history, scan_id, validator, kind, alert_sink) -> 
             matches = kept
         for m in matches:
             now = time.time()
-            row = store.rows("SELECT id FROM findings WHERE fingerprint=?", (m.fingerprint,))
+            row = store.rows("SELECT id FROM findings WHERE user_id=? AND fingerprint=?", (user_id, m.fingerprint))
             if row:
                 fid = row[0]["id"]
                 store.q("UPDATE findings SET last_seen=? WHERE id=?", (now, fid))
             else:
                 fid = store.q(
-                    "INSERT INTO findings(fingerprint, rule_id, service, masked, criticality, confidence,"
-                    " first_seen, last_seen) VALUES(?,?,?,?,?,?,?,?)",
-                    (m.fingerprint, m.rule_id, m.service, m.masked, m.criticality, m.confidence, now, now)).lastrowid
+                    "INSERT INTO findings(user_id, fingerprint, rule_id, service, masked, criticality, confidence,"
+                    " first_seen, last_seen) VALUES(?,?,?,?,?,?,?,?,?)",
+                    (user_id, m.fingerprint, m.rule_id, m.service, m.masked, m.criticality, m.confidence, now, now)).lastrowid
                 new_ids.add(fid)
                 store.event(fid, "first_exposure", f"{item.surface}:{item.location}")
             cur = store.q("INSERT OR IGNORE INTO locations(finding_id, surface, location, line, in_history)"

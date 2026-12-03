@@ -66,7 +66,7 @@ def _registry_check(host: str, username: str, secret: str) -> tuple[str, str]:
         return "unknown", f"registry: {type(e).__name__}"
 
 
-def create(store, type_: str, label: str, secret: str, host: str = "", username: str = "", **val_kw) -> dict:
+def create(store, type_: str, label: str, secret: str, host: str = "", username: str = "", *, user_id: int = 1, **val_kw) -> dict:
     if type_ not in TYPES:
         raise ValueError(f"unknown connection type {type_!r}; choose from {sorted(TYPES)}")
     if not secret:
@@ -74,23 +74,23 @@ def create(store, type_: str, label: str, secret: str, host: str = "", username:
     status, detail = validate(type_, host, username, secret, **val_kw)
     now = time.time()
     cid = store.q(
-        "INSERT INTO connections(type, label, host, username, secret_enc, masked, status, detail, created, last_used)"
-        " VALUES(?,?,?,?,?,?,?,?,?,?)",
-        (type_, label or type_, host, username, crypto.encrypt(secret), _mask(secret), status, detail, now, now)).lastrowid
+        "INSERT INTO connections(user_id, type, label, host, username, secret_enc, masked, status, detail, created, last_used)"
+        " VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+        (user_id, type_, label or type_, host, username, crypto.encrypt(secret), _mask(secret), status, detail, now, now)).lastrowid
     return public(store.rows("SELECT * FROM connections WHERE id=?", (cid,))[0])
 
 
-def listing(store) -> list[dict]:
-    return [public(r) for r in store.rows("SELECT * FROM connections ORDER BY id DESC")]
+def listing(store, user_id: int = 1) -> list[dict]:
+    return [public(r) for r in store.rows("SELECT * FROM connections WHERE user_id=? ORDER BY id DESC", (user_id,))]
 
 
-def get(store, cid: int) -> dict | None:
-    rows = store.rows("SELECT * FROM connections WHERE id=?", (cid,))
+def get(store, cid: int, user_id: int = 1) -> dict | None:
+    rows = store.rows("SELECT * FROM connections WHERE id=? AND user_id=?", (cid, user_id))
     return public(rows[0]) if rows else None
 
 
-def retest(store, cid: int) -> dict | None:
-    rows = store.rows("SELECT * FROM connections WHERE id=?", (cid,))
+def retest(store, cid: int, user_id: int = 1) -> dict | None:
+    rows = store.rows("SELECT * FROM connections WHERE id=? AND user_id=?", (cid, user_id))
     if not rows:
         return None
     r = rows[0]
@@ -99,9 +99,9 @@ def retest(store, cid: int) -> dict | None:
     return public(store.rows("SELECT * FROM connections WHERE id=?", (cid,))[0])
 
 
-def creds_for(store, cid: int) -> tuple[str | None, dict] | None:
-    """(connector kind, creds dict) for a scan using this connection, or None if unknown."""
-    rows = store.rows("SELECT * FROM connections WHERE id=?", (cid,))
+def creds_for(store, cid: int, user_id: int = 1) -> tuple[str | None, dict] | None:
+    """(connector kind, creds dict) for a scan using this connection, or None if unknown or not the user's."""
+    rows = store.rows("SELECT * FROM connections WHERE id=? AND user_id=?", (cid, user_id))
     if not rows:
         return None
     r = rows[0]
@@ -114,7 +114,7 @@ def creds_for(store, cid: int) -> tuple[str | None, dict] | None:
     return KIND_FOR.get(r["type"]), {}
 
 
-def delete(store, cid: int) -> bool:
-    existed = bool(store.rows("SELECT 1 FROM connections WHERE id=?", (cid,)))
-    store.q("DELETE FROM connections WHERE id=?", (cid,))
+def delete(store, cid: int, user_id: int = 1) -> bool:
+    existed = bool(store.rows("SELECT 1 FROM connections WHERE id=? AND user_id=?", (cid, user_id)))
+    store.q("DELETE FROM connections WHERE id=? AND user_id=?", (cid, user_id))
     return existed

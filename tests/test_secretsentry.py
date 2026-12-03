@@ -102,6 +102,8 @@ def test_api_flow_and_path_restriction(repo, tmp_path, monkeypatch):
     import secretsentry.api as api
     api = importlib.reload(api)
     c = TestClient(api.app)
+    assert c.post("/scans", json={"path": str(repo)}).status_code == 401       # scans require sign-in
+    assert c.post("/auth/signup", json={"email": "t@example.com", "password": "password123"}).status_code == 201
     assert c.post("/scans", json={"path": str(tmp_path.parent)}).status_code == 403
     sid = c.post("/scans", json={"path": str(repo), "include_history": False}).json()["scan_id"]
     assert c.get(f"/scans/{sid}").json()["status"] == "done"   # TestClient runs background tasks

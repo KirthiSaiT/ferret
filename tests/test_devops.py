@@ -204,6 +204,7 @@ def test_api_gates_for_live_and_daemon_kinds(tmp_path, monkeypatch):
     monkeypatch.delenv("SECRETSENTRY_ALLOW_DOCKER_DAEMON", raising=False)
     import secretsentry.api as api
     c = TestClient(importlib.reload(api).app)
+    c.post("/auth/signup", json={"email": "t@example.com", "password": "password123"})
     assert c.post("/scans", json={"path": "*", "kind": "slack-live"}).status_code == 400
     assert c.post("/scans", json={"path": "nginx:latest", "kind": "docker"}).status_code == 403
     monkeypatch.setenv("SECRETSENTRY_ALLOW_DOCKER_DAEMON", "1")

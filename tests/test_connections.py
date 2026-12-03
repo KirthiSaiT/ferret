@@ -98,10 +98,21 @@ def test_use_credentials_overrides_env_for_one_scan(monkeypatch):
     assert connectors.cred("SECRETSENTRY_SLACK_TOKEN") is None            # reset after the scan
 
 
+def _authed_client():
+    import uuid
+    c = TestClient(app)
+    c.post("/auth/signup", json={"email": f"t{uuid.uuid4().hex[:8]}@example.com", "password": "password123"})
+    return c
+
+
+def test_api_requires_auth():
+    assert TestClient(app).get("/connections").status_code == 401
+
+
 def test_api_scan_with_unknown_connection_is_404():
-    r = TestClient(app).post("/scans", json={"path": "*", "kind": "slack-live", "connection_id": 999999})
+    r = _authed_client().post("/scans", json={"path": "*", "kind": "slack-live", "connection_id": 999999})
     assert r.status_code == 404
 
 
 def test_api_list_connections_ok():
-    assert TestClient(app).get("/connections").status_code == 200
+    assert _authed_client().get("/connections").status_code == 200
