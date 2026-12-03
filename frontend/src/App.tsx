@@ -1,8 +1,9 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { SearchIcon, ShieldCheckIcon } from 'lucide-react'
+import { LogOutIcon, SearchIcon, ShieldCheckIcon } from 'lucide-react'
 import { Toaster } from '@/components/ui/sonner'
 import { CommandMenu, NAV } from '@/components/command-menu'
+import { AuthPage } from '@/pages/auth'
 import { Landing } from '@/pages/landing'
 import { Overview } from '@/pages/overview'
 import { ScanPage } from '@/pages/scan'
@@ -10,7 +11,7 @@ import { FindingsPage } from '@/pages/findings'
 import { ConnectionsPage } from '@/pages/connections'
 import { HistoryPage } from '@/pages/history'
 import { SettingsPage } from '@/pages/settings'
-import { api } from '@/lib/api'
+import { api, type User } from '@/lib/api'
 import { hrefFor, useRoute, VIEWS, type View } from '@/lib/route'
 import { useAsync } from '@/lib/useAsync'
 import type { Pin } from '@/lib/prefs'
@@ -30,6 +31,8 @@ export default function App() {
   const [version, setVersion] = useState(0)
   const [statsTick, setStatsTick] = useState(0)
   const [palette, setPalette] = useState(false)
+  const [user, setUser] = useState<User | null | undefined>(undefined)
+  useEffect(() => { api.me().then(setUser, () => setUser(null)) }, [])
   const stats = useAsync(api.stats, [version, statsTick], 15000)
   const open = Object.values(stats.data?.open_by_severity ?? {}).reduce((a, b) => a + b, 0)
 
@@ -47,6 +50,10 @@ export default function App() {
   }
 
   if (route.view === 'home') return <Landing />
+  if (user === undefined) return <div className="desk min-h-dvh" aria-busy="true" />   // checking the session
+  if (!user) return <AuthPage onAuthed={setUser} />
+
+  async function doLogout() { try { await api.logout() } finally { setUser(null); go('home') } }
 
   const { title, desc } = TITLES[route.view]
   const cell = (on: boolean) => cn('flex min-h-11 shrink-0 items-center gap-2 px-4 text-base font-medium transition-colors focus-visible:outline-3 focus-visible:-outline-offset-3', on ? 'bg-primary text-primary-foreground' : 'hover:bg-muted')
@@ -75,6 +82,10 @@ export default function App() {
             <a href={hrefFor('settings')} aria-current={route.view === 'settings' ? 'page' : undefined} className={cn(cell(route.view === 'settings'), 'border-border rounded-lg border')}>
               <NAV.settings.icon className="size-5" aria-hidden="true" /><span className="hidden sm:inline">Preferences</span>
             </a>
+            <span className="text-muted-foreground hidden max-w-40 truncate text-sm lg:inline" title={user.email}>{user.email}</span>
+            <button type="button" onClick={doLogout} className="hover:bg-muted border-border flex min-h-11 items-center gap-2 rounded-lg border px-3 text-base font-medium focus-visible:outline-3" aria-label={`Sign out ${user.email}`}>
+              <LogOutIcon className="size-5" aria-hidden="true" /><span className="hidden sm:inline">Sign out</span>
+            </button>
           </div>
         </div>
       </header>

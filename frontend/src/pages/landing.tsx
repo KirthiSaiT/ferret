@@ -101,7 +101,7 @@ function Hero() {
             </a>
             <a href={hrefFor('findings')} className="btn-card inline-flex h-12 items-center px-6 text-base font-medium">See a finding</a>
           </div>
-          <p className="text-muted-foreground fig mt-6 text-sm">Read-only validation · open source · 81 tests pass</p>
+          <p className="text-muted-foreground fig mt-6 text-sm">Read-only validation · open source · 96 tests pass</p>
         </div>
         <HeroScene />
       </div>

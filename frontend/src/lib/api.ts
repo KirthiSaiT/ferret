@@ -46,6 +46,7 @@ export interface Connection {
   last_used: number
 }
 export interface NewConnection { type: ConnType; label: string; secret: string; host?: string; username?: string }
+export interface User { id: number; email: string }
 export interface FindingDetail extends Finding {
   locations: Location[]
   timeline: { ts: number; type: string; detail: string }[]
@@ -68,6 +69,12 @@ export const api = {
   startScan: (path: string, kind: string, connectionId?: number | null) =>
     j<{ scan_id: number }>('/scans', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path, kind, ...(connectionId ? { connection_id: connectionId } : {}) }) }),
   remediate: (id: number) => j<{ ok: boolean }>(`/findings/${id}/remediate`, { method: 'POST' }),
+  me: () => j<User>('/auth/me'),
+  login: (email: string, password: string) =>
+    j<User>('/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) }),
+  signup: (email: string, password: string) =>
+    j<User>('/auth/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) }),
+  logout: () => j<unknown>('/auth/logout', { method: 'POST' }),
   connections: () => j<Connection[]>('/connections'),
   addConnection: (c: NewConnection) =>
     j<Connection>('/connections', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) }),
