@@ -393,6 +393,17 @@ def scan_registry(ref: str) -> Iterator[Item]:
 # Live Slack: reads channel history with a bot token (scopes: channels:read, channels:history;
 # add groups:read/groups:history for private channels). The token comes only from the environment.
 # ---------------------------------------------------------------------------------------------
+class SlackError(RuntimeError):
+    def __init__(self, method: str, code: str):
+        super().__init__(f"slack {method} failed: {code}")
+        self.code = code
+
+
+# Per-channel problems that mean "this token can't read this channel" rather than a fatal error:
+# skip the channel and keep scanning the rest.
+SKIP_CHANNEL = {"not_in_channel", "channel_not_found", "is_archived", "missing_scope"}
+
+
 def _slack_call(base: str, token: str, method: str, **params) -> dict:
     url = f"{base}/{method}?{urllib.parse.urlencode(params)}"
     for _ in range(5):
@@ -406,7 +417,7 @@ def _slack_call(base: str, token: str, method: str, **params) -> dict:
                 continue
             raise
         if not data.get("ok"):
-            raise RuntimeError(f"slack {method} failed: {data.get('error')}")
+            raise SlackError(method, data.get("error") or "unknown")
         return data
     raise RuntimeError(f"slack {method}: rate limited too many times")
 
@@ -420,9 +431,17 @@ def scan_slack_live(channel_filter: str = "*") -> Iterator[Item]:
     cap = int(os.environ.get("SECRETSENTRY_SLACK_MAX_MESSAGES", "20000"))
     seen, cursor = 0, ""
     channels = []
+    # Private channels need the groups:* scopes; if the token lacks them, list public channels alone
+    # rather than failing the whole scan.
+    types = "public_channel,private_channel"
     while True:
-        r = _slack_call(base, token, "conversations.list", limit=200, cursor=cursor, exclude_archived="true",
-                        types="public_channel,private_channel")
+        try:
+            r = _slack_call(base, token, "conversations.list", limit=200, cursor=cursor, exclude_archived="true", types=types)
+        except SlackError as e:
+            if e.code == "missing_scope" and "private_channel" in types:
+                types, cursor, channels = "public_channel", "", []
+                continue
+            raise
         channels += r["channels"]
         cursor = r.get("response_metadata", {}).get("next_cursor", "")
         if not cursor:
@@ -432,7 +451,12 @@ def scan_slack_live(channel_filter: str = "*") -> Iterator[Item]:
             continue
         cursor = ""
         while seen < cap:
-            r = _slack_call(base, token, "conversations.history", channel=ch["id"], limit=200, cursor=cursor)
+            try:
+                r = _slack_call(base, token, "conversations.history", channel=ch["id"], limit=200, cursor=cursor)
+            except SlackError as e:
+                if e.code in SKIP_CHANNEL:          # bot not in channel, archived, etc.: skip it, keep scanning
+                    break
+                raise
             for m in r.get("messages", []):
                 parts = [m.get("text", "")] + [a.get("text", "") or a.get("fallback", "") for a in m.get("attachments", [])]
                 text = "\n".join(p for p in parts if p)

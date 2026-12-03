@@ -189,6 +189,45 @@ def test_slack_live_requires_token(monkeypatch):
         run("*", "slack-live")
 
 
+class FakeSlackPartial(BaseHTTPRequestHandler):
+    """A token with public scopes only, and a bot that is in one channel but not the other."""
+    def do_GET(self):
+        u = urlparse(self.path); q = parse_qs(u.query)
+        m = u.path.rsplit("/", 1)[-1]
+        if m == "conversations.list":
+            if "private_channel" in q.get("types", [""])[0]:          # no groups:* scope on this token
+                return self._send({"ok": False, "error": "missing_scope"})
+            return self._send({"ok": True, "channels": [{"id": "C1", "name": "ok"}, {"id": "C2", "name": "blocked"}]})
+        if m == "conversations.history":
+            if q["channel"][0] == "C2":                                # bot is not a member here
+                return self._send({"ok": False, "error": "not_in_channel"})
+            return self._send({"ok": True, "has_more": False, "messages": [{"ts": "1.1", "text": f"prod key {AWS}"}]})
+        return self._send({"ok": False, "error": "unknown_method"})
+
+    def _send(self, obj):
+        b = json.dumps(obj).encode()
+        self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+
+    def log_message(self, *a): pass
+
+
+@pytest.fixture
+def slack_partial(monkeypatch):
+    srv = HTTPServer(("127.0.0.1", 0), FakeSlackPartial)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    monkeypatch.setenv("SECRETSENTRY_SLACK_API", f"http://127.0.0.1:{srv.server_port}")
+    monkeypatch.setenv("SECRETSENTRY_SLACK_TOKEN", "xoxb-test-token")
+    yield
+    srv.shutdown()
+
+
+def test_slack_live_falls_back_to_public_and_skips_unreadable_channels(slack_partial):
+    # private-channel listing is refused (missing_scope) -> falls back to public; C2 is not_in_channel -> skipped.
+    store, r = run("*", "slack-live")
+    assert r["items"] == 1 and r["new_findings"] == 1                 # only C1 was readable, and it did not crash
+    assert [x["service"] for x in store.rows("SELECT service FROM findings")] == ["AWS"]
+
+
 def test_slack_live_bad_token_fails_cleanly(slack, monkeypatch):
     monkeypatch.setenv("SECRETSENTRY_SLACK_TOKEN", "xoxb-wrong")
     with pytest.raises(RuntimeError, match="invalid_auth"):
