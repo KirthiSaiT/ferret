@@ -5,6 +5,8 @@ __pycache__/
 .venv/
 venv/
 *.egg-info/
+build/
+/dist/
 
 # Local databases created by scans (hold scan results for this machine only)
 *.db
@@ -24,6 +26,8 @@ frontend/node_modules
 # Encryption key for stored connection credentials (generated per machine)
 *.key
 secretsentry.key
+# Local test image with planted (fake) secrets, for trying the Docker scan
+leaky-demo.tar
 
 # Tooling folders created on this machine
 .hallmark/

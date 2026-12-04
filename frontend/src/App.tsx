@@ -50,7 +50,11 @@ export default function App() {
   }
 
   if (route.view === 'home') return <Landing />
-  if (user === undefined) return <div className="desk min-h-dvh" aria-busy="true" />   // checking the session
+  if (user === undefined) return (                                                      // checking the session
+    <div className="desk grid min-h-dvh place-items-center" aria-busy="true">
+      <span className="text-muted-foreground fig text-sm">Loading…</span>
+    </div>
+  )
   if (!user) return <AuthPage onAuthed={setUser} />
 
   async function doLogout() { try { await api.logout() } finally { setUser(null); go('home') } }

@@ -1,0 +1,35 @@
+name: "SecretSentry secret scan"
+description: "Scan a repo for leaked credentials and fail the build if any are found — a CI gate that blocks leaks before they merge."
+branding:
+  icon: "shield"
+  color: "red"
+
+inputs:
+  path:
+    description: "Path to scan (relative to the repo)."
+    default: "."
+  kind:
+    description: "Source kind: devops, filesystem, ci-logs, archive, ..."
+    default: "devops"
+  fail-on:
+    description: "Fail the build when an open finding is at or above this severity: low | medium | high | critical. An unknown leaked key scores 'medium', so 'medium' is the useful gate."
+    default: "medium"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - name: Install SecretSentry
+      shell: bash
+      run: pip install --quiet "${{ github.action_path }}"
+    - name: Scan for leaked credentials
+      shell: bash
+      run: >
+        secretsentry scan "${{ inputs.path }}"
+        --kind "${{ inputs.kind }}"
+        --no-history
+        --fail-on "${{ inputs.fail-on }}"
+        --db "${RUNNER_TEMP:-.}/secretsentry-ci.db"

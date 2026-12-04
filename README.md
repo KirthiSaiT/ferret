@@ -12,12 +12,40 @@ connectors -> stage-1 rules -> stage-2 classifier (ML) -> dedupe (SHA-256) -> re
 ## Quick start
 ```
 pip install -r requirements.txt
-python -m pytest                                     # 66 tests
-python -m secretsentry scan ./repo --kind devops     # CI/CD + IaC + k8s + Docker files
-python -m secretsentry scan ./myrepo --fail-on high  # CLI, exit 1 = CI gate
-python -m secretsentry serve                         # dashboard at http://127.0.0.1:8000
+python -m pytest                                      # 99 tests
+python -m secretsentry scan ./repo --kind devops      # CI/CD + IaC + k8s + Docker files
+python -m secretsentry scan ./myrepo --fail-on medium # CLI, exit 1 = CI gate
+python -m secretsentry serve                          # dashboard at http://127.0.0.1:8000
 ```
 Docker: `docker build -t secretsentry .` (not tested on this machine; the image does not build the React dashboard, so it serves the simple fallback page).
+
+## Stop leaks before they merge (CI gate + pre-commit)
+Detection finds leaks after the fact; a gate blocks them at the source. The CLI exits 1 when a finding is at or
+above `--fail-on` (an unknown leaked key scores **medium**, so `medium` is the useful threshold).
+
+**GitHub Action** — add to a repo's workflow; the build fails if a credential is found:
+```yaml
+jobs:
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: KirthiSaiT/ferret@main        # this repo is a composite Action (action.yml)
+        with:
+          path: .
+          fail-on: medium
+```
+
+**pre-commit** — block the commit on the developer's machine, before it is ever pushed:
+```yaml
+# .pre-commit-config.yaml in the target repo
+repos:
+  - repo: https://github.com/KirthiSaiT/ferret
+    rev: main
+    hooks:
+      - id: secretsentry
+```
+Then `pre-commit install`. Install the package directly with `pip install .` (adds the `secretsentry` command).
 
 ## Dashboard (React + shadcn/ui)
 The dashboard lives in `frontend/` (Vite, React, TypeScript, Tailwind, shadcn/ui). Build it once and `serve` shows it;

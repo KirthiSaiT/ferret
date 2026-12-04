@@ -1,0 +1,7 @@
+- id: secretsentry
+  name: SecretSentry secret scan
+  description: Block a commit that adds leaked credentials.
+  entry: secretsentry scan . --kind devops --no-history --fail-on medium --db .git/secretsentry-precommit.db
+  language: python
+  pass_filenames: false
+  always_run: true

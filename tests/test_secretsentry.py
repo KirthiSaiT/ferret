@@ -113,3 +113,14 @@ def test_api_flow_and_path_restriction(repo, tmp_path, monkeypatch):
     assert c.post(f"/findings/{fs[0]['id']}/remediate").json()["ok"]
     assert len(c.get("/findings").json()) == 1
     assert "SecretSentry" in c.get("/").text
+
+
+def test_cli_fail_on_gates_the_build(tmp_path):
+    """The --fail-on exit code is what makes SecretSentry a CI gate / pre-commit hook."""
+    from secretsentry.__main__ import main
+    clean = tmp_path / "clean"; clean.mkdir(); (clean / "app.py").write_text("print('hi')\n")
+    dirty = tmp_path / "dirty"; dirty.mkdir(); (dirty / "deploy.env").write_text(f"AWS_ACCESS_KEY_ID={AWS}\n")
+    base = ["scan", "--kind", "devops", "--no-history"]
+    assert main([*base, str(clean), "--fail-on", "medium", "--db", str(tmp_path / "a.db")]) == 0   # clean -> pass
+    assert main([*base, str(dirty), "--fail-on", "medium", "--db", str(tmp_path / "b.db")]) == 1   # leak -> block
+    assert main([*base, str(dirty), "--db", str(tmp_path / "c.db")]) == 0                          # no --fail-on -> never blocks
