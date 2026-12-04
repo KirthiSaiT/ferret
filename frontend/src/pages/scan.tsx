@@ -51,7 +51,7 @@ export function ScanPage({ scanId, version, onStarted, onChanged }: { scanId: nu
   }, [])
 
   useEffect(() => {
-    if (!scanId) { setPhase('idle'); setScan(null); setFindings([]); setError(null); setCloud('idle'); replaceHash({}); return }
+    if (!scanId) { setPhase('idle'); setScan(null); setFindings([]); setError(null); setCloud('idle'); replaceHash({ view: 'scan' }); return }
     let dead = false
     let timer: number | undefined
     const run = async () => {
