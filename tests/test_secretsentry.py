@@ -124,3 +124,22 @@ def test_cli_fail_on_gates_the_build(tmp_path):
     assert main([*base, str(clean), "--fail-on", "medium", "--db", str(tmp_path / "a.db")]) == 0   # clean -> pass
     assert main([*base, str(dirty), "--fail-on", "medium", "--db", str(tmp_path / "b.db")]) == 1   # leak -> block
     assert main([*base, str(dirty), "--db", str(tmp_path / "c.db")]) == 0                          # no --fail-on -> never blocks
+
+
+def test_migrates_pre_multitenant_global_unique(tmp_path):
+    """An old DB had a GLOBAL fingerprint UNIQUE; opening it must rebuild to per-user uniqueness."""
+    import sqlite3
+    db = tmp_path / "old.db"
+    con = sqlite3.connect(db)
+    con.executescript(
+        "CREATE TABLE findings(id INTEGER PRIMARY KEY, fingerprint TEXT UNIQUE NOT NULL, rule_id TEXT,"
+        " service TEXT, masked TEXT, criticality REAL, confidence REAL, status TEXT DEFAULT 'unknown',"
+        " scope REAL DEFAULT 0.5, validation_detail TEXT DEFAULT '', score REAL DEFAULT 0,"
+        " severity TEXT DEFAULT 'low', state TEXT DEFAULT 'open', first_seen REAL, last_seen REAL);")
+    con.execute("INSERT INTO findings(fingerprint, service) VALUES('abc', 'AWS')")
+    con.commit(); con.close()
+
+    s = Store(str(db))
+    s.q("INSERT INTO findings(user_id, fingerprint, service) VALUES(2, 'abc', 'AWS')")   # same secret, another user: now allowed
+    assert len(s.rows("SELECT * FROM findings WHERE fingerprint='abc'")) == 2
+    assert s.rows("SELECT user_id FROM findings WHERE id=1")[0]["user_id"] == 1          # original kept, owned by user 1

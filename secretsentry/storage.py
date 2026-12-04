@@ -57,6 +57,24 @@ class Store:
                     self.db.execute(f"ALTER TABLE {table} ADD COLUMN user_id INTEGER NOT NULL DEFAULT 1")
                 except sqlite3.OperationalError:
                     pass
+            # A pre-multitenant findings table has a GLOBAL "fingerprint UNIQUE", which breaks once two
+            # accounts can hold the same secret. Rebuild it with UNIQUE(user_id, fingerprint), keeping the data.
+            row = self.db.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='findings'").fetchone()
+            if row and "fingerprint TEXT UNIQUE" in row[0]:
+                self.db.executescript("""
+                    ALTER TABLE findings RENAME TO _findings_old;
+                    CREATE TABLE findings(
+                      id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL DEFAULT 1, fingerprint TEXT NOT NULL, rule_id TEXT, service TEXT,
+                      masked TEXT, criticality REAL, confidence REAL,
+                      status TEXT DEFAULT 'unknown', scope REAL DEFAULT 0.5, validation_detail TEXT DEFAULT '',
+                      score REAL DEFAULT 0, severity TEXT DEFAULT 'low', state TEXT DEFAULT 'open',
+                      first_seen REAL, last_seen REAL, UNIQUE(user_id, fingerprint));
+                    INSERT INTO findings(id, user_id, fingerprint, rule_id, service, masked, criticality, confidence,
+                      status, scope, validation_detail, score, severity, state, first_seen, last_seen)
+                      SELECT id, user_id, fingerprint, rule_id, service, masked, criticality, confidence,
+                      status, scope, validation_detail, score, severity, state, first_seen, last_seen FROM _findings_old;
+                    DROP TABLE _findings_old;
+                """)
             self.db.commit()
 
     def q(self, sql: str, args: tuple = ()):
